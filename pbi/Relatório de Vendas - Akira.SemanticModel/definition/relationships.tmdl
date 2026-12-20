@@ -1,0 +1,29 @@
+relationship 1e1dc021-6222-415d-898c-1e4783e2dafb
+	joinOnDateBehavior: datePartOnly
+	fromColumn: sales_final.data_venda
+	toColumn: LocalDateTable_2df2841e-cd99-484a-b5ae-c57de16fa163.Date
+
+relationship 7bd7bf62-60b5-428a-8d11-bc0981488c28
+	joinOnDateBehavior: datePartOnly
+	fromColumn: sales_final.mes_faturamento_tarifas
+	toColumn: LocalDateTable_0b8f91ae-225c-480c-92bf-90c89c5dfba1.Date
+
+relationship 06590c27-5aba-b993-f0e8-c9085be6eed1
+	crossFilteringBehavior: bothDirections
+	toCardinality: many
+	fromColumn: sales_final.id_venda
+	toColumn: products_per_sale.id_venda
+
+relationship 376bcbf6-069e-56cf-3c7e-64f9ea754a88
+	crossFilteringBehavior: bothDirections
+	toCardinality: many
+	fromColumn: other_costs.mes
+	toColumn: sales_final.mes_venda
+
+relationship a936ffc7-0714-e414-baea-61b39137cff6
+	isActive: false
+	crossFilteringBehavior: bothDirections
+	toCardinality: many
+	fromColumn: other_costs.ano
+	toColumn: sales_final.ano_venda
+

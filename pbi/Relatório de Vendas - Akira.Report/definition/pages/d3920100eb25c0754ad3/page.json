@@ -1,0 +1,130 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "d3920100eb25c0754ad3",
+  "displayName": "Overview Financeiro",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280,
+  "pageBinding": {
+    "name": "f80a95d8c5dd052700cc",
+    "type": "Default",
+    "parameters": []
+  },
+  "visualInteractions": [
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "128d5e7dc412a0ec6194",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "9eedc45d6758534e95a0",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "877c57e00deba9da527e",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "08eb903d2a1578396335",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "01e732a9a8790cb70b12",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "fe655d9fc608a8803514",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "40e12c968da0d1638acb",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "ee4148923e978ae1224a",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "2fa4ff26980d5c369c98",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "8544fb7a1c3020331400",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "06a84dcaea5a1ac7a033",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "b97a2ba35570bdd4a358",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "b76d95b83d8a883ee6ba",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "f58dbd96e07d8eb91ac3",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "27cb3083125da25ec5c0",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "6f6852edc374c2bcb650",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "f3264487407d561363b1",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "12b8d2f4702414cd47c4",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "7e925c560c2410878830",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "9f8df338d04e805ed879",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "7e146db6a60460a4dd31",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "aa277eff98e3deda103e",
+      "type": "NoFilter"
+    },
+    {
+      "source": "b30fa64e943ae6eabc64",
+      "target": "ab72729d871dcd60eb49",
+      "type": "NoFilter"
+    }
+  ]
+}

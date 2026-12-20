@@ -1,0 +1,16 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
+  "name": "5436e3d8475ec4551081",
+  "position": {
+    "x": 352.12854023531918,
+    "y": 85.294117647058812,
+    "z": 5000,
+    "height": 122.05882352941175,
+    "width": 248.52941176470586,
+    "tabOrder": 8000
+  },
+  "visualGroup": {
+    "displayName": "KPI_Repasse_Meli",
+    "groupMode": "ScaleMode"
+  }
+}

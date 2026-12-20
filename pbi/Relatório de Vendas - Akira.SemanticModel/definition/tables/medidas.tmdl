@@ -1,0 +1,114 @@
+table medidas
+	lineageTag: b945fdca-8420-4ef9-98b5-d1419150f5d3
+
+	measure fat_bruto = sum('sales_final'[receita_por_produto])
+		formatString: "R$"\ #,0.00;-"R$"\ #,0.00;"R$"\ #,0.00
+		lineageTag: 1551adc4-3cc2-411b-8d81-57b889be2b74
+
+		annotation PBI_FormatHint = {"currencyCulture":"pt-BR"}
+
+	measure total_cancel_reembolsos = sum('sales_final'[cancelamentos_reembolsos]) * (-1)
+		formatString: "R$"\ #,0.00;-"R$"\ #,0.00;"R$"\ #,0.00
+		lineageTag: 0727485f-8a21-4e02-b7e8-560f1ea33fba
+
+		annotation PBI_FormatHint = {"currencyCulture":"pt-BR"}
+
+	measure repasse_meli = sum('sales_final'[total_vendas])
+		formatString: "R$"\ #,0.00;-"R$"\ #,0.00;"R$"\ #,0.00
+		lineageTag: e128d166-2cb9-4451-af22-225eaa515000
+
+		annotation PBI_FormatHint = {"currencyCulture":"pt-BR"}
+
+	measure fat_bruto_nf = [fat_bruto] - [total_cancel_reembolsos]
+		formatString: "R$"\ #,0.00;-"R$"\ #,0.00;"R$"\ #,0.00
+		lineageTag: 0d335a20-d157-4dcd-8585-e58a3cfe8157
+
+		annotation PBI_FormatHint = {"currencyCulture":"pt-BR"}
+
+	measure imposto_estimado = 0.11 * [fat_bruto_nf]
+		formatString: "R$"\ #,0.00;-"R$"\ #,0.00;"R$"\ #,0.00
+		lineageTag: 896c6157-4f1b-4575-824f-c484191758c8
+
+		annotation PBI_FormatHint = {"currencyCulture":"pt-BR"}
+
+	measure fat_liquido = [repasse_meli] - [imposto_estimado]
+		formatString: "R$"\ #,0.00;-"R$"\ #,0.00;"R$"\ #,0.00
+		lineageTag: 8528b5a5-7cad-4f6c-9021-fbe34cfc1d14
+
+		annotation PBI_FormatHint = {"currencyCulture":"pt-BR"}
+
+	measure total_outros_custos = SUM(other_costs[custo])
+		formatString: "R$"\ #,0.00;-"R$"\ #,0.00;"R$"\ #,0.00
+		lineageTag: 73eeda14-1ba2-45e9-86bd-e993fb12bb11
+
+		annotation PBI_FormatHint = {"currencyCulture":"pt-BR"}
+
+	measure total_custos_prod = sum(products_per_sale[custo_producao])
+		formatString: "R$"\ #,0;-"R$"\ #,0;"R$"\ #,0
+		lineageTag: c2086cd9-3fd1-4d07-ae0e-673357cd37b5
+
+		annotation PBI_FormatHint = {"currencyCulture":"pt-BR"}
+
+	measure lucro_estatico = [fat_liquido] - [total_custos_prod] - [total_outros_custos]
+		formatString: "R$"\ #,0.00;-"R$"\ #,0.00;"R$"\ #,0.00
+		lineageTag: b6ea1778-e377-4364-ba51-a80810b14778
+
+		annotation PBI_FormatHint = {"currencyCulture":"pt-BR"}
+
+	measure margem_lucro = DIVIDE([lucro], [fat_bruto_nf])
+		lineageTag: 8bff9c29-7e8f-485c-b8e1-33224e92e4fc
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure qtd_cancel_reembolsos = ```
+			CALCULATE(COUNTROWS('sales_final'), 'sales_final'[cancelamentos_reembolsos] <> 0) 
+			```
+		formatString: 0
+		lineageTag: 755bb9ab-5ac8-4150-83fb-48f376bb03cc
+
+	measure qtd_vendas = ```
+			CALCULATE(COUNTROWS('sales_final'), 'sales_final'[total_vendas] > 0) 
+			```
+		formatString: 0
+		lineageTag: b89861a0-1969-471b-a568-00b989554c26
+
+	measure lucro_dinamico = [fat_liquido] - [total_custos_prod] - ([total_outros_custos] * ([qtd_dias_selecionados] / [qtd_dias]))
+		lineageTag: 5ed3e71a-997d-4e91-9598-8156e6667ef9
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure lucro = IF(ISFILTERED('sales_final'[data_venda].[Dia]), [lucro_dinamico], [lucro_estatico])
+		lineageTag: dd748506-7e49-4850-b293-1c5ca0349792
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure qtd_dias_selecionados = DISTINCTCOUNT(sales_final[data_venda])
+		formatString: 0
+		lineageTag: 2a6b60ab-e43b-41ed-806e-ea2234727043
+
+	measure qtd_dias = COUNTROWS(ALL(sales_final[data_venda]))
+		formatString: 0
+		lineageTag: ec198d69-cf14-4409-95a1-b7594a5312e8
+
+	measure pct_cancel_reembolsos = DIVIDE([qtd_cancel_reembolsos], [qtd_cancel_reembolsos] + [qtd_vendas])
+		lineageTag: ed5e0bf9-f64b-4409-9ab1-4d459d359c20
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Column
+		formatString: 0
+		lineageTag: 98f71a41-721a-4dc2-bdb3-d8fcc578babb
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Column]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition medidas = calculated
+		mode: import
+		source = Row("Column", BLANK())
+
+	annotation PBI_Id = 6ab8daf5f1a44a5baa09f65c137d7c84
+
+	annotation 436ba87b-9c83-4389-a31b-ebd06a36be98 = {"Expression":""}
+

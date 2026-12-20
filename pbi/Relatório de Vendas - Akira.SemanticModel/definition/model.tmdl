@@ -1,0 +1,24 @@
+model Model
+	culture: pt-BR
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: pt-BR
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+annotation PBI_QueryOrder = ["sales_final","products_per_sale","other_costs"]
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table sales_final
+ref table DateTableTemplate_409e5509-1d13-4ea8-a391-92b94dd27e17
+ref table LocalDateTable_2df2841e-cd99-484a-b5ae-c57de16fa163
+ref table LocalDateTable_0b8f91ae-225c-480c-92bf-90c89c5dfba1
+ref table products_per_sale
+ref table other_costs
+ref table medidas
+
+ref cultureInfo pt-BR
+

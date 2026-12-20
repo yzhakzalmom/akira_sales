@@ -1,0 +1,16 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
+  "name": "b79120cfa2e1abea6ccb",
+  "position": {
+    "x": 28.888888888888889,
+    "y": 578.88888888888891,
+    "z": 6000,
+    "height": 121.11111111111111,
+    "width": 248.88888888888889,
+    "tabOrder": 3000
+  },
+  "visualGroup": {
+    "displayName": "KPI_Imposto_Estimado",
+    "groupMode": "ScaleMode"
+  }
+}

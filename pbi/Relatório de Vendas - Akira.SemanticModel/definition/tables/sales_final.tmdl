@@ -1,0 +1,256 @@
+table sales_final
+	lineageTag: a7dcecd6-b0d5-47da-9438-1792c80c25ad
+
+	column id_venda
+		dataType: string
+		lineageTag: 5c8b0799-72dd-4e3c-b04c-0970611531e9
+		summarizeBy: none
+		sourceColumn: id_venda
+
+		annotation SummarizationSetBy = Automatic
+
+	column data_venda
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 72a9f1c6-71c2-4fbc-ab28-f4f5f18866e7
+		summarizeBy: none
+		sourceColumn: data_venda
+
+		variation Variation
+			isDefault
+			relationship: 1e1dc021-6222-415d-898c-1e4783e2dafb
+			defaultHierarchy: LocalDateTable_2df2841e-cd99-484a-b5ae-c57de16fa163.'Hierarquia de datas'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column status_venda
+		dataType: string
+		lineageTag: 133761c7-86b3-46b0-b827-521833400f5e
+		summarizeBy: none
+		sourceColumn: status_venda
+
+		annotation SummarizationSetBy = Automatic
+
+	column unidades_vendidas
+		dataType: int64
+		formatString: 0
+		lineageTag: 1df0eab7-2d6a-480e-ba9a-ee3cc1b28332
+		summarizeBy: sum
+		sourceColumn: unidades_vendidas
+
+		annotation SummarizationSetBy = Automatic
+
+	column receita_por_produto
+		dataType: double
+		lineageTag: e36a09aa-c494-4617-af31-2ae80d7f6ba6
+		summarizeBy: sum
+		sourceColumn: receita_por_produto
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column tarifas_impostos_venda
+		dataType: double
+		lineageTag: f2a0235e-5f8f-4504-ae4d-e81c94b87d35
+		summarizeBy: sum
+		sourceColumn: tarifas_impostos_venda
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column receita_envio
+		dataType: double
+		lineageTag: 11009d9b-487c-465c-8a18-6c2b25d69fb0
+		summarizeBy: sum
+		sourceColumn: receita_envio
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column tarifa_envio
+		dataType: double
+		lineageTag: 91360f58-50eb-415a-b248-f7b0b92c5366
+		summarizeBy: sum
+		sourceColumn: tarifa_envio
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column custo_envio
+		dataType: double
+		lineageTag: 3e6d1fdc-c00d-44df-99e8-581d43865c15
+		summarizeBy: sum
+		sourceColumn: custo_envio
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column diff_custo_envio
+		dataType: int64
+		formatString: 0
+		lineageTag: 4f1a7fb4-6525-4dc3-9e91-23c09d1996fd
+		summarizeBy: sum
+		sourceColumn: diff_custo_envio
+
+		annotation SummarizationSetBy = Automatic
+
+	column cancelamentos_reembolsos
+		dataType: double
+		formatString: "R$"\ #,0.00;-"R$"\ #,0.00;"R$"\ #,0.00
+		lineageTag: b1be571f-8a23-4ec8-92f8-b3412c9aeff9
+		summarizeBy: sum
+		sourceColumn: cancelamentos_reembolsos
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"currencyCulture":"pt-BR"}
+
+	column total_vendas
+		dataType: double
+		lineageTag: 533c28a2-7954-4402-ac73-6bbca1ff1831
+		summarizeBy: sum
+		sourceColumn: total_vendas
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column mes_faturamento_tarifas
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 21a9b932-600e-4e80-8904-7eeecb51083d
+		summarizeBy: none
+		sourceColumn: mes_faturamento_tarifas
+
+		variation Variation
+			isDefault
+			relationship: 7bd7bf62-60b5-428a-8d11-bc0981488c28
+			defaultHierarchy: LocalDateTable_0b8f91ae-225c-480c-92bf-90c89c5dfba1.'Hierarquia de datas'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column venda_publicidade
+		dataType: string
+		lineageTag: 291827d0-bf70-4d8a-b644-575b214166c1
+		summarizeBy: none
+		sourceColumn: venda_publicidade
+
+		annotation SummarizationSetBy = Automatic
+
+	column titulo_anuncio
+		dataType: string
+		lineageTag: 4c332804-c356-4079-82de-ad609682daa6
+		summarizeBy: none
+		sourceColumn: titulo_anuncio
+
+		annotation SummarizationSetBy = Automatic
+
+	column variacao_anuncio
+		dataType: string
+		lineageTag: 9526c8a6-fc84-434b-b1c8-859d6aa057de
+		summarizeBy: none
+		sourceColumn: variacao_anuncio
+
+		annotation SummarizationSetBy = Automatic
+
+	column preco_unitario_anuncio
+		dataType: double
+		lineageTag: f7f7701a-e5ad-43b1-b8cd-fc41df463d7a
+		summarizeBy: sum
+		sourceColumn: preco_unitario_anuncio
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column tipo_anuncio
+		dataType: string
+		lineageTag: 7f038069-e442-4b59-9621-9965e3a7699c
+		summarizeBy: none
+		sourceColumn: tipo_anuncio
+
+		annotation SummarizationSetBy = Automatic
+
+	column reclamacao_encerrada
+		dataType: int64
+		formatString: 0
+		lineageTag: 42d6bae8-15fc-4aeb-90dc-6356e97610b3
+		summarizeBy: sum
+		sourceColumn: reclamacao_encerrada
+
+		annotation SummarizationSetBy = Automatic
+
+	column count_produto
+		dataType: boolean
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: ef8658b5-4818-4c6b-beef-3c0e81c14f64
+		summarizeBy: none
+		sourceColumn: count_produto
+
+		annotation SummarizationSetBy = Automatic
+
+	column cor_kimono
+		dataType: string
+		lineageTag: 2abac4df-51ff-46d6-9059-f9003c2793ac
+		summarizeBy: none
+		sourceColumn: cor_kimono
+
+		annotation SummarizationSetBy = Automatic
+
+	column tamanho_kimono
+		dataType: string
+		lineageTag: a870a6b7-eefa-46d7-adcf-354f94e8bf2a
+		summarizeBy: none
+		sourceColumn: tamanho_kimono
+
+		annotation SummarizationSetBy = Automatic
+
+	column ano_venda
+		dataType: int64
+		formatString: 0
+		lineageTag: 9bcd3f2d-89bb-43bf-a969-0fb2cc18c2ad
+		summarizeBy: sum
+		sourceColumn: ano_venda
+
+		annotation SummarizationSetBy = Automatic
+
+	column mes_venda
+		dataType: int64
+		formatString: 0
+		lineageTag: 3f68b89f-4d2f-4e81-81d3-da87f3a93706
+		summarizeBy: none
+		sourceColumn: mes_venda
+
+		annotation SummarizationSetBy = Automatic
+
+	partition sales_final = m
+		mode: import
+		source =
+				let
+				    Fonte = Csv.Document(File.Contents("C:\Users\yzalm\Projetos\akira\data\gold\sales_final.csv"),[Delimiter=",", Columns=22, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+				    #"Cabeçalhos Promovidos" = Table.PromoteHeaders(Fonte, [PromoteAllScalars=true]),
+				    #"Tipo Alterado" = Table.TransformColumnTypes(#"Cabeçalhos Promovidos",{{"id_venda", Int64.Type}, {"data_venda", type date}, {"status_venda", type text}, {"unidades_vendidas", Int64.Type}, {"receita_por_produto", type number}, {"tarifas_impostos_venda", type number}, {"receita_envio", type number}, {"tarifa_envio", type number}, {"custo_envio", type number}, {"diff_custo_envio", Int64.Type}, {"cancelamentos_reembolsos", type number}, {"total_vendas", type number}, {"mes_faturamento_tarifas", type date}, {"venda_publicidade", type text}, {"titulo_anuncio", type text}, {"variacao_anuncio", type text}, {"preco_unitario_anuncio", type number}, {"tipo_anuncio", type text}, {"reclamacao_encerrada", Int64.Type}, {"count_produto", type logical}, {"cor_kimono", type text}, {"tamanho_kimono", type text}}),
+				    #"Tipo Alterado1" = Table.TransformColumnTypes(#"Tipo Alterado",{{"id_venda", type text}}),
+				    #"Nome do Mês Inserido" = Table.AddColumn(#"Tipo Alterado1", "Nome do Mês", each Date.MonthName([data_venda]), type text),
+				    #"Colunas Renomeadas" = Table.RenameColumns(#"Nome do Mês Inserido",{{"Nome do Mês", "mes_venda"}}),
+				    #"Ano Inserido" = Table.AddColumn(#"Colunas Renomeadas", "Ano", each Date.Year([data_venda]), Int64.Type),
+				    #"Colunas Renomeadas1" = Table.RenameColumns(#"Ano Inserido",{{"Ano", "ano_venda"}}),
+				    #"Colunas Removidas" = Table.RemoveColumns(#"Colunas Renomeadas1",{"mes_venda"}),
+				    #"Mês Inserido" = Table.AddColumn(#"Colunas Removidas", "Mês", each Date.Month([data_venda]), Int64.Type),
+				    #"Colunas Renomeadas2" = Table.RenameColumns(#"Mês Inserido",{{"Mês", "mes_venda"}})
+				in
+				    #"Colunas Renomeadas2"
+
+	annotation PBI_NavigationStepName = Navegação
+
+	annotation PBI_ResultType = Table
+

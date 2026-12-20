@@ -1,0 +1,56 @@
+table products_per_sale
+	lineageTag: e9b8c154-038b-4dd7-af47-7ac948a4ac67
+
+	column id_venda
+		dataType: string
+		lineageTag: fb11ccdd-0d2b-48a0-a40d-63b23b267d59
+		summarizeBy: none
+		sourceColumn: id_venda
+
+		annotation SummarizationSetBy = Automatic
+
+	column unidades_vendidas
+		dataType: int64
+		formatString: 0
+		lineageTag: 6c3cc68d-333c-4543-baa0-9e1df124edde
+		summarizeBy: sum
+		sourceColumn: unidades_vendidas
+
+		annotation SummarizationSetBy = Automatic
+
+	column categoria_produto
+		dataType: string
+		lineageTag: b2149471-be57-4163-a33f-bd9f0ed89e38
+		summarizeBy: none
+		sourceColumn: categoria_produto
+
+		annotation SummarizationSetBy = Automatic
+
+	column custo_producao
+		dataType: double
+		formatString: "R$"\ #,0;-"R$"\ #,0;"R$"\ #,0
+		lineageTag: 0cbfaa0e-bd43-4564-95e4-97e166675a59
+		summarizeBy: sum
+		sourceColumn: custo_producao
+
+		changedProperty = DataType
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"currencyCulture":"pt-BR"}
+
+	partition products_per_sale = m
+		mode: import
+		source =
+				let
+				    Fonte = Csv.Document(File.Contents("C:\Users\yzalm\Projetos\akira\data\gold\products_per_sale.csv"),[Delimiter=",", Columns=4, Encoding=1252, QuoteStyle=QuoteStyle.None]),
+				    #"Cabeçalhos Promovidos" = Table.PromoteHeaders(Fonte, [PromoteAllScalars=true]),
+				    #"Tipo Alterado" = Table.TransformColumnTypes(#"Cabeçalhos Promovidos",{{"id_venda", Int64.Type}, {"unidades_vendidas", Int64.Type}, {"categoria_produto", type text}, {"custo_producao", Int64.Type}}),
+				    #"Tipo Alterado1" = Table.TransformColumnTypes(#"Tipo Alterado",{{"id_venda", type text}})
+				in
+				    #"Tipo Alterado1"
+
+	annotation PBI_NavigationStepName = Navegação
+
+	annotation PBI_ResultType = Table
+

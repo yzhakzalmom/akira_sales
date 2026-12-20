@@ -1,0 +1,16 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
+  "name": "0bd5e1581ae0cbcb0266",
+  "position": {
+    "x": 674.99406149650281,
+    "y": 219.9304975146263,
+    "z": 10000,
+    "height": 124.66106541151629,
+    "width": 248.308626226191,
+    "tabOrder": 2000
+  },
+  "visualGroup": {
+    "displayName": "KPI_Margem",
+    "groupMode": "ScaleMode"
+  }
+}

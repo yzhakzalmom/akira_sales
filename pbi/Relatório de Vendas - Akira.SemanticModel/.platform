@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "Relatório de Vendas - Akira"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "0c0e3aee-ad70-4f7a-9b61-0df7ded739b7"
+  }
+}

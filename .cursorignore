@@ -1,0 +1,101 @@
+# =============================================================================
+# .cursorignore — arquivos fora do alcance do Agent, Tab, @-mentions e indexação
+# Sintaxe igual à do .gitignore (ver https://cursor.com/docs/context/ignore-files)
+# =============================================================================
+
+# --- Segredos e credenciais ---
+**/.env
+**/.env.*
+!**/.env.example
+**/secrets.json
+**/credentials.json
+**/credentials*.json
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/id_rsa
+**/id_rsa.*
+**/id_ed25519
+**/id_ed25519.*
+**/.streamlit/secrets.toml
+
+# Azure / cloud local
+**/local.settings.json
+**/appsettings.Development.json
+**/__azurite_db*__.json
+**/__blobstorage__/
+**/__queuestorage__/
+
+# --- Dependências e builds ---
+**/node_modules/
+**/.venv/
+**/.uv/
+**/venv/
+**/env/
+**/.Python
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.tox/
+**/.nox/
+**/.hypothesis/
+**/build/
+**/dist/
+**/wheels/
+**/*.egg-info/
+**/.eggs/
+**/bin/
+**/obj/
+**/.python_packages/
+
+# --- Artefatos e caches de ferramentas ---
+**/.git/
+**/.cache/
+**/.parcel-cache/
+**/.eslintcache/
+**/.next/
+**/.nuxt/
+**/.gradle/
+**/.idea/
+**/.history/
+**/.jupyter/
+**/.ipynb_checkpoints/
+**/.DS_Store
+**/Thumbs.db
+**/*.swp
+**/*.swo
+**/*~
+**/*.log
+**/*.bak
+**/*.tmp
+
+# --- Dados brutos (ajuste conforme o time versionar ou não) ---
+**/data/
+**/mock/
+
+# --- Binários pesados / relatórios com dados embutidos ---
+**/*.pbix
+**/*.pbit
+**/*.abf
+
+# =============================================================================
+# Power BI — PBIP (exportação como projeto)
+# Ref.: https://learn.microsoft.com/en-us/power-bi/developer/projects/projects-overview
+# =============================================================================
+
+# Cache local do modelo + dados importados (nunca compartilhar com IA)
+**/.pbi/cache.abf
+**/.pbi/localSettings.json
+
+# Alterações de Power Query pendentes ("Apply later") — podem expor servidores/connection strings em M
+**/.pbi/unappliedChanges.json
+
+# Bookmark e estado mobile podem persistir valores de filtros/dados do modelo
+**/**/bookmarks.json
+**/mobileState.json
+
+# Pastas .pbi inteiras em SemanticModel/Report (cobre variações futuras do Desktop)
+**/*.SemanticModel/.pbi/
+**/*.Report/.pbi/

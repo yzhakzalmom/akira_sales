@@ -1,0 +1,51 @@
+table other_costs
+	lineageTag: d57694f4-617a-49b8-b194-e7fef26dbc2d
+
+	column descricao
+		dataType: string
+		lineageTag: 71554600-b22a-41cb-85cd-1c199d58a810
+		summarizeBy: none
+		sourceColumn: descricao
+
+		annotation SummarizationSetBy = Automatic
+
+	column custo
+		dataType: double
+		lineageTag: 45000752-d047-4c94-8f14-942fa72ead42
+		summarizeBy: sum
+		sourceColumn: custo
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column mes
+		dataType: string
+		lineageTag: 9a04c60e-5a03-4444-902f-a2e4152db6e1
+		summarizeBy: none
+		sourceColumn: mes
+
+		annotation SummarizationSetBy = Automatic
+
+	column ano
+		dataType: string
+		lineageTag: e1a3ccba-6af0-45a3-aa1e-dc1a2c9ae21f
+		summarizeBy: none
+		sourceColumn: ano
+
+		annotation SummarizationSetBy = Automatic
+
+	partition other_costs = m
+		mode: import
+		source =
+				let
+				    Fonte = Csv.Document(File.Contents("C:\Users\yzalm\Projetos\akira\data\gold\other_costs.csv"),[Delimiter=",", Columns=4, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+				    #"Cabeçalhos Promovidos" = Table.PromoteHeaders(Fonte, [PromoteAllScalars=true]),
+				    #"Tipo Alterado" = Table.TransformColumnTypes(#"Cabeçalhos Promovidos",{{"descricao", type text}, {"custo", type number}})
+				in
+				    #"Tipo Alterado"
+
+	annotation PBI_ResultType = Table
+
+	annotation PBI_NavigationStepName = Navegação
+

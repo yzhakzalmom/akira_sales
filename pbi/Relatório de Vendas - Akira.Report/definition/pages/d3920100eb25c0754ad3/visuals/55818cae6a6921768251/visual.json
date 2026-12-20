@@ -1,0 +1,16 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
+  "name": "55818cae6a6921768251",
+  "position": {
+    "x": 676.11982556867758,
+    "y": 85.294117647058812,
+    "z": 7000,
+    "height": 122.05882352941175,
+    "width": 248.52941176470586,
+    "tabOrder": 9000
+  },
+  "visualGroup": {
+    "displayName": "KPI_Fat_Líquido",
+    "groupMode": "ScaleMode"
+  }
+}

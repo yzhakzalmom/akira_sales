@@ -1,0 +1,16 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
+  "name": "bd2b19282256504b2306",
+  "position": {
+    "x": 1000,
+    "y": 85.555555555555557,
+    "z": 9000,
+    "height": 256.66666666666669,
+    "width": 248.88888888888889,
+    "tabOrder": 15000
+  },
+  "visualGroup": {
+    "displayName": "Tabela_Custos_Prod",
+    "groupMode": "ScaleMode"
+  }
+}
