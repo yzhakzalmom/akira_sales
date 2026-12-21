@@ -131,6 +131,39 @@ CONFIG_PAGE_LAYOUT = 'wide'
 CONFIG_PAGE_HEADER = 'Opções - Parâmetros e Predefinições'
 CONFIG_PAGE_COLUMN_LAYOUT = [1, 4, 1]
 
+# FECHAMENTO DASHBOARD
+FECHAMENTO_PAGE_TITLE = 'Akira ~ Dashboard'
+FECHAMENTO_PAGE_HEADER = 'Overview de Vendas - Mercado Livre'
+FECHAMENTO_SLICER_LABEL = 'Ano | Trimestre | Meses'
+FECHAMENTO_YEAR_LABEL = 'Ano'
+FECHAMENTO_QUARTER_LABEL = 'Trimestre'
+FECHAMENTO_MONTH_LABEL = 'Mês'
+FECHAMENTO_CLEAR_DAY_LABEL = 'Limpar dia selecionado'
+FECHAMENTO_EMPTY_DATA = (
+    'Nenhum fechamento encontrado na camada gold. '
+    'Execute o fechamento de mês para visualizar a análise.'
+)
+FECHAMENTO_LOAD_ERROR = 'Não foi possível carregar os dados de fechamento.'
+FECHAMENTO_KPI_FAT_BRUTO = 'Faturamento Bruto'
+FECHAMENTO_KPI_REPASSE = 'Repasse MeLi'
+FECHAMENTO_KPI_FAT_LIQUIDO = 'Faturamento Líquido'
+FECHAMENTO_KPI_LUCRO = 'Lucro'
+FECHAMENTO_KPI_MARGEM = 'Margem de Lucro'
+FECHAMENTO_KPI_FAT_BRUTO_NF = 'Faturamento Bruto NF'
+FECHAMENTO_KPI_IMPOSTO = 'Imposto Estimado'
+FECHAMENTO_KPI_CANCEL = 'Cancelamentos e Devoluções'
+FECHAMENTO_KPI_CANCEL_QTD = 'Quantidade'
+FECHAMENTO_KPI_CANCEL_VALOR = 'Valor total'
+FECHAMENTO_MATRIX_TITLE = 'Custos de Produção'
+FECHAMENTO_MATRIX_PRODUCT = 'Produto'
+FECHAMENTO_MATRIX_COST = 'Custo total'
+FECHAMENTO_OTHER_COSTS_TITLE = 'Outros Custos'
+FECHAMENTO_OTHER_COSTS_DESC = 'Descrição'
+FECHAMENTO_OTHER_COSTS_EMPTY = 'Sem outros custos no período.'
+FECHAMENTO_CHART_TITLE = 'Valor Vendido por Dia'
+FECHAMENTO_CHART_VALUE = 'Valor Vendido'
+FECHAMENTO_SELECTED_DAY = 'Dia selecionado'
+
 ## TAXES SETTINGS
 TAXES_SETTINGS_HEADER = 'Imposto Mensal 🏦'
 TAXES_DATA_EDITOR_NUM_ROWS = 'fixed'
@@ -199,6 +232,10 @@ LOGOUT_BUTTON = 'Sair'
 MSG_AUTH_TENANTS_MISSING = (
     'A lista de tenants permitidos não está configurada. '
     'Defina ENTRA_ALLOWED_TENANT_IDS.'
+)
+MSG_AUTH_NOT_CONFIGURED = (
+    'O login Microsoft não está configurado. '
+    'Inicie o app com ./scripts/run.sh para gerar .streamlit/secrets.toml a partir do .env.'
 )
 
 # Message template for file replacement

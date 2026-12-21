@@ -14,6 +14,7 @@ from authlib.integrations.base_client.sync_openid import OpenIDMixin
 from components import header
 from utils.constants import *
 from utils.helpers import load_env_file
+from views.analise_fechamento import render as render_analise_fechamento
 from views.execucao import render as render_execucao
 from views.opcoes import render as render_opcoes
 from views.uploads import render as render_uploads
@@ -112,16 +113,32 @@ def user_claim(key: str) -> str | None:
     return None
 
 
+def auth_is_configured() -> bool:
+    try:
+        auth_section = st.secrets.get("auth")
+    except Exception:
+        return False
+    return bool(auth_section)
+
+
+def user_is_logged_in() -> bool:
+    return bool(getattr(st.user, "is_logged_in", False))
+
+
+if not auth_is_configured():
+    st.error(MSG_AUTH_NOT_CONFIGURED)
+    st.stop()
+
 allowed = allowed_tenant_ids()
 if not allowed:
     st.error(MSG_AUTH_TENANTS_MISSING)
     st.stop()
 
-if st.user.is_logged_in and user_claim("tid") not in allowed:
+if user_is_logged_in() and user_claim("tid") not in allowed:
     st.logout()
     st.stop()
 
-if not st.user.is_logged_in:
+if not user_is_logged_in():
     st.markdown(
         """
         <style>
@@ -196,6 +213,11 @@ navigation = st.navigation(
             render_execucao,
             title=JOBS_PAGE_TITLE,
             url_path="execucao",
+        ),
+        st.Page(
+            render_analise_fechamento,
+            title=FECHAMENTO_PAGE_TITLE,
+            url_path="dashboard",
         ),
     ]
 )

@@ -78,6 +78,42 @@ def read_sheet(layer: str, year: str, month: str):
     # Return the openpyxl workbook
     return load_workbook(sheet_bytes)
 
+def _is_parquet_file(path) -> bool:
+    if path.is_directory or not path.content_length:
+        return False
+    name = path.name.rsplit("/", 1)[-1]
+    return name.endswith(TABULAR_STD_EXTENSION) and not name.startswith("_")
+
+
+def _read_parquet_folder(folder_path: str) -> pd.DataFrame:
+    files = [
+        path
+        for path in adls_client.fs_client.get_paths(path=folder_path)
+        if _is_parquet_file(path)
+    ]
+    named_files = [
+        path
+        for path in files
+        if not path.name.rsplit("/", 1)[-1].startswith("part-")
+    ]
+    chosen_files = named_files or files
+    if not chosen_files:
+        raise FileNotFoundError(f'{MSG_FILE_NOT_FOUND} {folder_path}')
+
+    # Spark leaves part files beside the parquet saved by the app.
+    # The named parquet is the complete dataset for that folder.
+    if named_files:
+        chosen_files = [max(named_files, key=lambda path: path.content_length)]
+
+    frames = [
+        pd.read_parquet(adls_client.read(path.name))
+        for path in chosen_files
+    ]
+    if len(frames) == 1:
+        return frames[0]
+    return pd.concat(frames, ignore_index=True)
+
+
 # ===== FROM ST_WEB =====
 # Read tabular file from ADLS layer and return as DataFrame
 def read_tabular(layer: str, category: str, year: str = None, month: str = None):
@@ -89,9 +125,5 @@ def read_tabular(layer: str, category: str, year: str = None, month: str = None)
         path_month = f'{layer}/{category}/{year}/{month}'
         path_monthless = f'{layer}/{category}/{year}'
         path = path_monthless if not month else path_month
-    
-    # Read the parquet file from ADLS as bytes
-    parquet_bytes = adls_client.read_folder(path)
 
-    # Return the parquet DataFrame
-    return pd.read_parquet(parquet_bytes)
+    return _read_parquet_folder(path)
