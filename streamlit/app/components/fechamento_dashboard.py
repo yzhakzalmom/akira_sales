@@ -55,6 +55,22 @@ def format_int(value: float | None) -> str:
     return f"{int(value):,}".replace(",", ".")
 
 
+def _style_total_row(display: pd.DataFrame):
+    def _bold_total(row: pd.Series) -> list[str]:
+        if str(row.iloc[0]) == "Total":
+            return ["font-weight: bold"] * len(row)
+        return [""] * len(row)
+
+    return display.style.apply(_bold_total, axis=1)
+
+
+def _cost_table_column_config(*columns: str) -> dict:
+    return {
+        column: st.column_config.TextColumn(column, width=None)
+        for column in columns
+    }
+
+
 @st.cache_data(show_spinner="Carregando dados de fechamento...")
 def _cached_model() -> dict[str, pd.DataFrame]:
     return load_fechamento_model()
@@ -84,12 +100,16 @@ def _inject_styles() -> None:
             margin: 0;
             color: #ffffff;
         }
+        .akira-kpi-section {
+            height: 1.5rem;
+        }
         .akira-kpi-card {
             background: #ffffff;
             border: 1px solid #d0d0d0;
             border-radius: 8px;
             padding: 0.85rem 0.9rem 0.95rem;
-            min-height: 112px;
+            min-height: 172px;
+            box-sizing: border-box;
             box-shadow: 0 1px 2px rgba(0,0,0,0.04);
         }
         .akira-kpi-title {
@@ -97,6 +117,8 @@ def _inject_styles() -> None:
             font-weight: 650;
             color: #252423;
             margin-bottom: 0.45rem;
+            min-height: 2.4em;
+            line-height: 1.2;
         }
         .akira-kpi-value {
             font-size: 1.45rem;
@@ -105,9 +127,11 @@ def _inject_styles() -> None:
             line-height: 1.2;
         }
         .akira-kpi-sub {
-            margin-top: 0.55rem;
-            font-size: 0.82rem;
-            color: #605e5c;
+            margin-top: 0.42rem;
+            font-size: 1.05rem;
+            font-weight: 650;
+            color: #252423;
+            line-height: 1.25;
         }
         .akira-panel-title {
             font-size: 0.95rem;
@@ -143,9 +167,19 @@ def _render_header() -> None:
     )
 
 
-def _kpi_card(title: str, value: str, subtitle: str | None = None) -> None:
-    subtitle_html = (
-        f'<div class="akira-kpi-sub">{subtitle}</div>' if subtitle else ""
+def _kpi_card(
+    title: str,
+    value: str,
+    subtitle: str | list[str] | None = None,
+) -> None:
+    if subtitle is None:
+        lines: list[str] = []
+    elif isinstance(subtitle, str):
+        lines = [subtitle]
+    else:
+        lines = subtitle
+    subtitle_html = "".join(
+        f'<div class="akira-kpi-sub">{line}</div>' for line in lines
     )
     st.markdown(
         f"""
@@ -178,7 +212,6 @@ def _render_slicer(sales: pd.DataFrame) -> FilterContext:
     years, _, _ = _available_filters(sales)
     default_years, default_quarters, default_months = _default_selection(sales)
 
-    st.caption(FECHAMENTO_SLICER_LABEL)
     year_col, quarter_col, month_col = st.columns(3)
     with year_col:
         selected_years = st.multiselect(
@@ -279,6 +312,7 @@ def _render_chart(chart_df: pd.DataFrame, selected_dates: list[pd.Timestamp]) ->
         x_field = alt.X("eixo:O", title=None, sort=None, axis=alt.Axis(labelAngle=-40))
 
     plot_df["data_venda"] = plot_df["data_venda"].dt.strftime("%Y-%m-%d")
+    plot_df["valor_vendido_brl"] = plot_df["valor_vendido"].map(format_brl)
     selected_iso = {
         pd.Timestamp(value).strftime("%Y-%m-%d") for value in selected_dates
     }
@@ -302,7 +336,7 @@ def _render_chart(chart_df: pd.DataFrame, selected_dates: list[pd.Timestamp]) ->
             ),
             tooltip=[
                 alt.Tooltip("data_venda:N", title="Data"),
-                alt.Tooltip("valor_vendido:Q", title=FECHAMENTO_CHART_VALUE, format=",.2f"),
+                alt.Tooltip("valor_vendido_brl:N", title=FECHAMENTO_CHART_VALUE),
             ],
         )
         .add_params(click)
@@ -329,15 +363,28 @@ def _render_matrix(products: pd.DataFrame) -> None:
         return
 
     display = matrix.copy()
+    display[FECHAMENTO_MATRIX_QTY] = display["Quantidade"].map(format_int)
     display[FECHAMENTO_MATRIX_COST] = display["Custo total"].map(format_brl)
     display = display.rename(
-        columns={"Produto": FECHAMENTO_MATRIX_PRODUCT, "Custo total": FECHAMENTO_MATRIX_COST}
+        columns={
+            "Produto": FECHAMENTO_MATRIX_PRODUCT,
+            "Quantidade": FECHAMENTO_MATRIX_QTY,
+            "Custo total": FECHAMENTO_MATRIX_COST,
+        }
     )
+    display = display[
+        [FECHAMENTO_MATRIX_PRODUCT, FECHAMENTO_MATRIX_QTY, FECHAMENTO_MATRIX_COST]
+    ]
     st.dataframe(
-        display[[FECHAMENTO_MATRIX_PRODUCT, FECHAMENTO_MATRIX_COST]],
+        _style_total_row(display),
         hide_index=True,
         width="stretch",
         height=250,
+        column_config=_cost_table_column_config(
+            FECHAMENTO_MATRIX_PRODUCT,
+            FECHAMENTO_MATRIX_QTY,
+            FECHAMENTO_MATRIX_COST,
+        ),
     )
 
 
@@ -354,10 +401,11 @@ def _render_other_costs(other_costs: pd.DataFrame) -> None:
     display = table.copy()
     display["Custo"] = display["Custo"].map(format_brl)
     st.dataframe(
-        display,
+        _style_total_row(display),
         hide_index=True,
         width="stretch",
         height=280,
+        column_config=_cost_table_column_config("Descrição", "Custo"),
     )
 
 
@@ -397,35 +445,58 @@ def render_fechamento_dashboard() -> None:
     filtered = filter_model(sales, products, other_costs, context)
     measures = compute_measures(filtered, sales)
 
-    left, mid, mid_right, right = st.columns([1.05, 1.05, 1.05, 1.15])
-    with left:
-        _kpi_card(FECHAMENTO_KPI_FAT_BRUTO, format_brl(measures["fat_bruto"]))
-        st.write("")
-        _kpi_card(
-            FECHAMENTO_KPI_CANCEL,
-            format_int(measures["qtd_cancel_reembolsos"]),
-            subtitle=f"{FECHAMENTO_KPI_CANCEL_VALOR}: {format_brl(measures['total_cancel_reembolsos'])}",
+    st.markdown('<div class="akira-kpi-section"></div>', unsafe_allow_html=True)
+    kpi_area, tables = st.columns([3.15, 1.15])
+    with kpi_area:
+        st.markdown(
+            f'<p class="akira-panel-title">{FECHAMENTO_KPI_SECTION_TITLE}</p>',
+            unsafe_allow_html=True,
         )
+        row1 = st.columns(3)
+        with row1[0]:
+            _kpi_card(
+                FECHAMENTO_KPI_FAT_BRUTO,
+                format_brl(measures["fat_bruto"]),
+                subtitle=f"{FECHAMENTO_KPI_CANCEL_QTD}: {format_int(measures['qtd_vendas'])}",
+            )
+        with row1[1]:
+            _kpi_card(FECHAMENTO_KPI_REPASSE, format_brl(measures["repasse_meli"]))
+        with row1[2]:
+            _kpi_card(FECHAMENTO_KPI_FAT_LIQUIDO, format_brl(measures["fat_liquido"]))
+
         st.write("")
-        _kpi_card(FECHAMENTO_KPI_FAT_BRUTO_NF, format_brl(measures["fat_bruto_nf"]))
+        row2 = st.columns(3)
+        with row2[0]:
+            _kpi_card(
+                FECHAMENTO_KPI_CANCEL,
+                format_int(measures["qtd_cancel_reembolsos"]),
+                subtitle=[
+                    f"{FECHAMENTO_KPI_CANCEL_VALOR}: {format_brl(measures['total_cancel_reembolsos'])}",
+                    f"{FECHAMENTO_KPI_CANCEL_PCT}: {format_pct(measures['pct_cancel_reembolsos'])}",
+                ],
+            )
+        with row2[1]:
+            _kpi_card(FECHAMENTO_KPI_LUCRO_BRUTO, format_brl(measures["lucro_bruto"]))
+        with row2[2]:
+            _kpi_card(FECHAMENTO_KPI_MARGEM_BRUTA, format_pct(measures["margem_lucro"]))
+
         st.write("")
-        _kpi_card(FECHAMENTO_KPI_IMPOSTO, format_brl(measures["imposto_estimado"]))
-    with mid:
-        _kpi_card(FECHAMENTO_KPI_REPASSE, format_brl(measures["repasse_meli"]))
+        row3 = st.columns(3)
+        with row3[0]:
+            _kpi_card(FECHAMENTO_KPI_FAT_BRUTO_NF, format_brl(measures["fat_bruto_nf"]))
+        with row3[1]:
+            _kpi_card(FECHAMENTO_KPI_LUCRO_LIQUIDO, format_brl(measures["lucro_liquido"]))
+        with row3[2]:
+            _kpi_card(
+                FECHAMENTO_KPI_MARGEM_LIQUIDA,
+                format_pct(measures["margem_lucro_liquido"]),
+            )
+
         st.write("")
-        _kpi_card(FECHAMENTO_KPI_LUCRO_BRUTO, format_brl(measures["lucro_bruto"]))
-        st.write("")
-        _kpi_card(FECHAMENTO_KPI_LUCRO_LIQUIDO, format_brl(measures["lucro_liquido"]))
-    with mid_right:
-        _kpi_card(FECHAMENTO_KPI_FAT_LIQUIDO, format_brl(measures["fat_liquido"]))
-        st.write("")
-        _kpi_card(FECHAMENTO_KPI_MARGEM_BRUTA, format_pct(measures["margem_lucro"]))
-        st.write("")
-        _kpi_card(
-            FECHAMENTO_KPI_MARGEM_LIQUIDA,
-            format_pct(measures["margem_lucro_liquido"]),
-        )
-    with right:
+        row4 = st.columns(3)
+        with row4[0]:
+            _kpi_card(FECHAMENTO_KPI_IMPOSTO, format_brl(measures["imposto_estimado"]))
+    with tables:
         _render_matrix(filtered.products)
         st.write("")
         _render_other_costs(filtered.other_costs)

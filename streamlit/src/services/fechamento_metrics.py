@@ -245,20 +245,38 @@ def compute_measures(
 
 
 def production_cost_matrix(products: pd.DataFrame) -> pd.DataFrame:
+    columns = ["Produto", "Quantidade", "Custo total"]
     if products.empty:
-        return pd.DataFrame(columns=["Produto", "Custo total"])
+        return pd.DataFrame(columns=columns)
+
+    grouped = products.copy()
+    if "unidades_vendidas" not in grouped.columns:
+        grouped["unidades_vendidas"] = 0
+    grouped["unidades_vendidas"] = pd.to_numeric(
+        grouped["unidades_vendidas"], errors="coerce"
+    ).fillna(0)
+    grouped["custo_producao"] = pd.to_numeric(
+        grouped["custo_producao"], errors="coerce"
+    ).fillna(0)
 
     matrix = (
-        products.groupby("categoria_produto", dropna=False, as_index=False)["custo_producao"]
-        .sum()
-        .rename(columns={"categoria_produto": "Produto", "custo_producao": "Custo total"})
+        grouped.groupby("categoria_produto", dropna=False, as_index=False)
+        .agg(Quantidade=("unidades_vendidas", "sum"), **{"Custo total": ("custo_producao", "sum")})
+        .rename(columns={"categoria_produto": "Produto"})
         .sort_values("Custo total", ascending=False)
         .reset_index(drop=True)
     )
+    matrix["Quantidade"] = matrix["Quantidade"].round().astype(int)
     total = pd.DataFrame(
-        [{"Produto": "Total", "Custo total": float(matrix["Custo total"].sum())}]
+        [
+            {
+                "Produto": "Total",
+                "Quantidade": int(matrix["Quantidade"].sum()),
+                "Custo total": float(matrix["Custo total"].sum()),
+            }
+        ]
     )
-    return pd.concat([matrix, total], ignore_index=True)
+    return pd.concat([matrix, total], ignore_index=True)[columns]
 
 
 def other_costs_table(other_costs: pd.DataFrame) -> pd.DataFrame:
