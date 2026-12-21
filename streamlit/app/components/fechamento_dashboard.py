@@ -419,7 +419,12 @@ def render_fechamento_dashboard() -> None:
     with mid_right:
         _kpi_card(FECHAMENTO_KPI_FAT_LIQUIDO, format_brl(measures["fat_liquido"]))
         st.write("")
-        _kpi_card(FECHAMENTO_KPI_MARGEM, format_pct(measures["margem_lucro"]))
+        _kpi_card(FECHAMENTO_KPI_MARGEM_BRUTA, format_pct(measures["margem_lucro"]))
+        st.write("")
+        _kpi_card(
+            FECHAMENTO_KPI_MARGEM_LIQUIDA,
+            format_pct(measures["margem_lucro_liquido"]),
+        )
     with right:
         _render_matrix(filtered.products)
         st.write("")
