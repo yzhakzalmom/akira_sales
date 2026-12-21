@@ -353,10 +353,6 @@ def _render_other_costs(other_costs: pd.DataFrame) -> None:
 
     display = table.copy()
     display["Custo"] = display["Custo"].map(format_brl)
-    if "Mês" in display.columns:
-        display["Mês"] = display["Mês"].map(
-            lambda value: MONTH_LABELS.get(int(value), "") if pd.notna(value) and value != "" else ""
-        )
     st.dataframe(
         display,
         hide_index=True,

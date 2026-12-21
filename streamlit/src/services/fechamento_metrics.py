@@ -269,16 +269,14 @@ def other_costs_table(other_costs: pd.DataFrame) -> pd.DataFrame:
     description_column = "descricao" if "descricao" in table.columns else table.columns[0]
     table["Descrição"] = table[description_column].fillna("").astype(str)
     table["Custo"] = pd.to_numeric(table["custo"], errors="coerce").fillna(0)
-    columns = ["Descrição", "Custo"]
-    if "mes" in table.columns and table["mes"].nunique(dropna=True) > 1:
-        table["Mês"] = table["mes"]
-        columns = ["Descrição", "Mês", "Custo"]
-
-    table = table[columns].sort_values("Custo", ascending=False).reset_index(drop=True)
-    total = {column: "" for column in columns}
-    total["Descrição"] = "Total"
-    total["Custo"] = float(table["Custo"].sum())
-    return pd.concat([table, pd.DataFrame([total])], ignore_index=True)
+    table = (
+        table.groupby("Descrição", as_index=False, dropna=False)["Custo"]
+        .sum()
+        .sort_values("Custo", ascending=False)
+        .reset_index(drop=True)
+    )
+    total = pd.DataFrame([{"Descrição": "Total", "Custo": float(table["Custo"].sum())}])
+    return pd.concat([table, total], ignore_index=True)
 
 
 def daily_sales_chart_data(sales: pd.DataFrame) -> pd.DataFrame:
