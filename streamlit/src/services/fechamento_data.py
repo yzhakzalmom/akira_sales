@@ -12,7 +12,12 @@ from utils.constants import (
     ADLS_CATEGORY_OTHER_COSTS,
     ADLS_CATEGORY_PRODUCTS_PER_SALE,
     ADLS_CATEGORY_SALES,
+    ADLS_CATEGORY_TAXES,
+    ADLS_LAYER_CONFIG,
     ADLS_LAYER_GOLD,
+    TAXES_COL_NUM_MES,
+    TAXES_COL_PCT,
+    TAXES_COL_YEAR,
 )
 from utils.helpers import get_months
 
@@ -36,6 +41,7 @@ _MONTH_NAME_TO_NUMBER = get_months()
 _PARTITION_RE = re.compile(
     r"^(?:.+/)?(?P<year>\d{4})/(?P<month>\d{1,2})(?:/|$)"
 )
+_YEAR_RE = re.compile(r"^(?:.+/)?(?P<year>\d{4})(?:/|$)")
 
 
 def parse_br_number(value) -> float:
@@ -126,15 +132,19 @@ def normalize_month_number(value) -> int | None:
     return None
 
 
-def list_gold_partitions(category: str) -> list[tuple[str, str]]:
-    prefix = f"{ADLS_LAYER_GOLD}/{category}"
+def list_layer_paths(prefix: str) -> list[str]:
     try:
-        paths = adls_client.list(prefix)
+        return adls_client.list(prefix)
     except Exception as exc:
         message = str(exc).lower()
         if "not found" in message or "does not exist" in message or "notfound" in message:
             return []
         raise
+
+
+def list_gold_partitions(category: str) -> list[tuple[str, str]]:
+    prefix = f"{ADLS_LAYER_GOLD}/{category}"
+    paths = list_layer_paths(prefix)
 
     partitions: set[tuple[str, str]] = set()
     for path in paths:
@@ -146,6 +156,17 @@ def list_gold_partitions(category: str) -> list[tuple[str, str]]:
         month = match.group("month").zfill(2)
         partitions.add((year, month))
     return sorted(partitions)
+
+
+def list_config_years(category: str) -> list[str]:
+    prefix = f"{ADLS_LAYER_CONFIG}/{category}"
+    years: set[str] = set()
+    for path in list_layer_paths(prefix):
+        relative = path[len(prefix) :].lstrip("/") if path.startswith(prefix) else path
+        match = _YEAR_RE.match(relative) or _YEAR_RE.match(path)
+        if match:
+            years.add(match.group("year"))
+    return sorted(years)
 
 
 def _read_partition(category: str, year: str, month: str) -> pd.DataFrame | None:
@@ -197,15 +218,80 @@ def prepare_products(df: pd.DataFrame) -> pd.DataFrame:
     return products.reset_index(drop=True)
 
 
+def prepare_taxes(df: pd.DataFrame) -> pd.DataFrame:
+    if df.empty:
+        return pd.DataFrame(columns=["ano", "mes", "aliquota_imposto"])
+
+    taxes = df.copy()
+    year_column = TAXES_COL_YEAR if TAXES_COL_YEAR in taxes.columns else "ano"
+    month_column = TAXES_COL_NUM_MES if TAXES_COL_NUM_MES in taxes.columns else "num_mes"
+    pct_column = TAXES_COL_PCT if TAXES_COL_PCT in taxes.columns else "Imposto (%)"
+
+    prepared = pd.DataFrame(
+        {
+            "ano": pd.to_numeric(taxes[year_column], errors="coerce"),
+            "mes": taxes[month_column].map(normalize_month_number),
+            "aliquota_imposto": taxes[pct_column].map(parse_br_number) / 100.0,
+        }
+    )
+    prepared = prepared.dropna(subset=["ano", "mes"]).copy()
+    prepared["ano"] = prepared["ano"].astype(int)
+    prepared["mes"] = prepared["mes"].astype(int)
+    return prepared.drop_duplicates(["ano", "mes"], keep="last").reset_index(drop=True)
+
+
+def attach_tax_rates(sales: pd.DataFrame, taxes: pd.DataFrame) -> pd.DataFrame:
+    if sales.empty:
+        result = sales.copy()
+        result["aliquota_imposto"] = pd.Series(dtype=float)
+        return result
+
+    rated = sales.merge(
+        taxes,
+        left_on=["ano_venda", "mes_venda"],
+        right_on=["ano", "mes"],
+        how="left",
+    )
+    rated["aliquota_imposto"] = rated["aliquota_imposto"].fillna(0.0)
+    return rated.drop(columns=["ano", "mes"], errors="ignore").reset_index(drop=True)
+
+
+def load_taxes() -> pd.DataFrame:
+    frames = []
+    for year in list_config_years(ADLS_CATEGORY_TAXES):
+        try:
+            frame = read_tabular(ADLS_LAYER_CONFIG, ADLS_CATEGORY_TAXES, year, None)
+        except FileNotFoundError:
+            continue
+        if frame is not None and not frame.empty:
+            frames.append(frame)
+    if not frames:
+        return prepare_taxes(pd.DataFrame())
+    return prepare_taxes(pd.concat(frames, ignore_index=True))
+
+
+def _incluir_no_lucro(value) -> bool:
+    # Months before the flag existed have no column or empty values.
+    # Those costs stay in both profits, as if the flag were True.
+    if value is False:
+        return False
+    if value is True or value is None or (isinstance(value, float) and pd.isna(value)):
+        return True
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return bool(value)
+    return str(value).strip().lower() not in {"false", "0", "nao", "não", "no"}
+
+
 def prepare_other_costs(df: pd.DataFrame) -> pd.DataFrame:
     if df.empty:
-        return pd.DataFrame(columns=["descricao", "custo", "mes", "ano"])
+        return pd.DataFrame(columns=["descricao", "custo", "mes", "ano", "incluir_no_lucro"])
 
     costs = df.copy()
     costs.columns = [str(column).strip().lower() for column in costs.columns]
     rename_map = {
         "descrição": "descricao",
         "mês": "mes",
+        "incluir no lucro": "incluir_no_lucro",
     }
     costs = costs.rename(columns=rename_map)
     costs = coerce_numeric_columns(costs, OTHER_COSTS_NUMERIC_COLS)
@@ -213,6 +299,10 @@ def prepare_other_costs(df: pd.DataFrame) -> pd.DataFrame:
     if "ano" in costs.columns:
         costs["ano"] = pd.to_numeric(costs["ano"], errors="coerce")
     costs["custo"] = costs["custo"].fillna(0)
+    if "incluir_no_lucro" in costs.columns:
+        costs["incluir_no_lucro"] = costs["incluir_no_lucro"].map(_incluir_no_lucro)
+    else:
+        costs["incluir_no_lucro"] = True
     return costs.reset_index(drop=True)
 
 
@@ -222,6 +312,8 @@ def load_fechamento_model() -> dict[str, pd.DataFrame]:
     costs_partitions = list_gold_partitions(ADLS_CATEGORY_OTHER_COSTS)
 
     sales = prepare_sales(_concat_partitions(ADLS_CATEGORY_SALES, sales_partitions))
+    taxes = load_taxes()
+    sales = attach_tax_rates(sales, taxes)
     products = prepare_products(
         _concat_partitions(ADLS_CATEGORY_PRODUCTS_PER_SALE, products_partitions)
     )
@@ -232,4 +324,5 @@ def load_fechamento_model() -> dict[str, pd.DataFrame]:
         "sales": sales,
         "products": products,
         "other_costs": other_costs,
+        "taxes": taxes,
     }

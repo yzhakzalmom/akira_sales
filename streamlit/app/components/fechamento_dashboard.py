@@ -417,7 +417,9 @@ def render_fechamento_dashboard() -> None:
     with mid:
         _kpi_card(FECHAMENTO_KPI_REPASSE, format_brl(measures["repasse_meli"]))
         st.write("")
-        _kpi_card(FECHAMENTO_KPI_LUCRO, format_brl(measures["lucro"]))
+        _kpi_card(FECHAMENTO_KPI_LUCRO_BRUTO, format_brl(measures["lucro_bruto"]))
+        st.write("")
+        _kpi_card(FECHAMENTO_KPI_LUCRO_LIQUIDO, format_brl(measures["lucro_liquido"]))
     with mid_right:
         _kpi_card(FECHAMENTO_KPI_FAT_LIQUIDO, format_brl(measures["fat_liquido"]))
         st.write("")

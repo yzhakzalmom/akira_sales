@@ -6,8 +6,6 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-TAX_RATE = 0.11
-
 
 @dataclass
 class FilterContext:
@@ -65,13 +63,23 @@ def apply_relationships(
     else:
         filtered_products = products[products["id_venda"].astype(str).isin(sale_ids)].copy()
 
-    selected_months = set(
-        pd.to_numeric(filtered_sales["mes_venda"], errors="coerce").dropna().astype(int)
-    )
-    if other_costs.empty or not selected_months:
+    selected_periods = set()
+    if not filtered_sales.empty:
+        periods = filtered_sales[["ano_venda", "mes_venda"]].dropna()
+        selected_periods = {
+            (int(year), int(month))
+            for year, month in zip(periods["ano_venda"], periods["mes_venda"])
+        }
+    if other_costs.empty or not selected_periods:
         filtered_costs = other_costs.iloc[0:0].copy()
     else:
-        filtered_costs = other_costs[other_costs["mes"].isin(selected_months)].copy()
+        cost_years = pd.to_numeric(other_costs["ano"], errors="coerce")
+        cost_months = pd.to_numeric(other_costs["mes"], errors="coerce")
+        in_period = [
+            pd.notna(year) and pd.notna(month) and (int(year), int(month)) in selected_periods
+            for year, month in zip(cost_years, cost_months)
+        ]
+        filtered_costs = other_costs[in_period].copy()
     return filtered_products, filtered_costs
 
 
@@ -115,6 +123,49 @@ def _divide(numerator: float, denominator: float) -> float | None:
     return numerator / denominator
 
 
+def _fat_bruto_nf(sales: pd.DataFrame) -> float:
+    fat_bruto = _sum(sales, "receita_por_produto")
+    total_cancel_reembolsos = _sum(sales, "cancelamentos_reembolsos") * (-1)
+    return fat_bruto - total_cancel_reembolsos
+
+
+def _estimated_tax(sales: pd.DataFrame) -> float:
+    required = {"ano_venda", "mes_venda", "aliquota_imposto"}
+    if sales.empty or not required.issubset(sales.columns):
+        return 0.0
+
+    monthly_tax = 0.0
+    grouped = sales.groupby(["ano_venda", "mes_venda"], dropna=False)
+    for _, month_sales in grouped:
+        aliquota = pd.to_numeric(
+            month_sales["aliquota_imposto"], errors="coerce"
+        ).fillna(0)
+        rate = float(aliquota.iloc[0]) if not aliquota.empty else 0.0
+        monthly_tax += _fat_bruto_nf(month_sales) * rate
+    return monthly_tax
+
+
+def _profit(
+    fat_liquido: float,
+    total_custos_prod: float,
+    outros_custos: float,
+    day_filtered: bool,
+    day_ratio: float,
+) -> float:
+    lucro_estatico = fat_liquido - total_custos_prod - outros_custos
+    lucro_dinamico = fat_liquido - total_custos_prod - (outros_custos * day_ratio)
+    return lucro_dinamico if day_filtered else lucro_estatico
+
+
+def _other_costs_for_net_profit(other_costs: pd.DataFrame) -> pd.DataFrame:
+    if other_costs.empty:
+        return other_costs.copy()
+    if "incluir_no_lucro" not in other_costs.columns:
+        return other_costs.copy()
+    included = other_costs["incluir_no_lucro"].fillna(True).astype(bool)
+    return other_costs[included].copy()
+
+
 def compute_measures(
     filtered: FilteredModel,
     all_sales: pd.DataFrame,
@@ -123,21 +174,39 @@ def compute_measures(
     fat_bruto = _sum(sales, "receita_por_produto")
     total_cancel_reembolsos = _sum(sales, "cancelamentos_reembolsos") * (-1)
     repasse_meli = _sum(sales, "total_vendas")
-    fat_bruto_nf = fat_bruto - total_cancel_reembolsos
-    imposto_estimado = TAX_RATE * fat_bruto_nf
+    fat_bruto_nf = _fat_bruto_nf(sales)
+    imposto_estimado = _estimated_tax(sales)
     fat_liquido = repasse_meli - imposto_estimado
     total_outros_custos = _sum(filtered.other_costs, "custo")
+    total_outros_custos_lucro = _sum(
+        _other_costs_for_net_profit(filtered.other_costs), "custo"
+    )
     total_custos_prod = _sum(filtered.products, "custo_producao")
-    lucro_estatico = fat_liquido - total_custos_prod - total_outros_custos
 
     qtd_dias_selecionados = (
         int(sales["data_venda"].nunique()) if not sales.empty else 0
     )
     qtd_dias = int(all_sales["data_venda"].nunique()) if not all_sales.empty else 0
     day_ratio = _divide(qtd_dias_selecionados, qtd_dias) or 0.0
+    lucro_bruto = _profit(
+        fat_liquido,
+        total_custos_prod,
+        total_outros_custos,
+        filtered.day_filtered,
+        day_ratio,
+    )
+    lucro_liquido = _profit(
+        fat_liquido,
+        total_custos_prod,
+        total_outros_custos_lucro,
+        filtered.day_filtered,
+        day_ratio,
+    )
+    lucro_estatico = fat_liquido - total_custos_prod - total_outros_custos
     lucro_dinamico = fat_liquido - total_custos_prod - (total_outros_custos * day_ratio)
-    lucro = lucro_dinamico if filtered.day_filtered else lucro_estatico
-    margem_lucro = _divide(lucro, fat_bruto_nf)
+    lucro = lucro_bruto
+    margem_lucro = _divide(lucro_bruto, fat_bruto_nf)
+    margem_lucro_liquido = _divide(lucro_liquido, fat_bruto_nf)
 
     if sales.empty:
         qtd_cancel_reembolsos = 0
@@ -158,11 +227,15 @@ def compute_measures(
         "imposto_estimado": imposto_estimado,
         "fat_liquido": fat_liquido,
         "total_outros_custos": total_outros_custos,
+        "total_outros_custos_lucro": total_outros_custos_lucro,
         "total_custos_prod": total_custos_prod,
         "lucro_estatico": lucro_estatico,
         "lucro_dinamico": lucro_dinamico,
         "lucro": lucro,
+        "lucro_bruto": lucro_bruto,
+        "lucro_liquido": lucro_liquido,
         "margem_lucro": margem_lucro,
+        "margem_lucro_liquido": margem_lucro_liquido,
         "qtd_cancel_reembolsos": qtd_cancel_reembolsos,
         "qtd_vendas": qtd_vendas,
         "qtd_dias_selecionados": qtd_dias_selecionados,
