@@ -158,7 +158,7 @@ def _inject_styles() -> None:
             background: #ffffff;
             border: 1px solid #d0d0d0;
             border-radius: 8px;
-            padding: calc(var(--akira-kpi-h) / 8) 12.5%;
+            padding: 0.55rem 0.8rem;
             height: var(--akira-kpi-h);
             min-height: var(--akira-kpi-h);
             box-sizing: border-box;
