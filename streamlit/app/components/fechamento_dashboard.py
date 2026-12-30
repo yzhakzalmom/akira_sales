@@ -26,6 +26,8 @@ MONTH_LABELS = {int(number): name.capitalize() for name, number in get_months().
 QUARTER_LABELS = {1: "T1", 2: "T2", 3: "T3", 4: "T4"}
 DAY_SELECT_KEY = "fechamento_selected_dates"
 CHART_KEY = "fechamento_daily_chart"
+CHART_VIEW_KEY = "fechamento_chart_view"
+CHART_VIEW_LAST_KEY = "fechamento_chart_view_last"
 KPI_CARD_HEIGHT = 128
 KPI_ROW_GAP = 12
 KPI_TABLE_HEIGHT = KPI_CARD_HEIGHT * 2 + KPI_ROW_GAP
@@ -124,6 +126,32 @@ def _inject_styles() -> None:
             --akira-kpi-pair-label: 0.875rem;
             --akira-panel-title: 0.875rem;
             --akira-table-total-h: {TABLE_TOTAL_HEIGHT}px;
+            --akira-font: "Segoe UI", sans-serif;
+            --akira-font-semibold: "Segoe UI Semibold", "Segoe UI", sans-serif;
+            --akira-font-bold: "Segoe UI Bold", "Segoe UI", sans-serif;
+        }}
+        .stApp,
+        [data-testid="stAppViewContainer"],
+        [data-testid="stMain"],
+        [data-testid="stMain"] p,
+        [data-testid="stMain"] span,
+        [data-testid="stMain"] label,
+        [data-testid="stMain"] button,
+        [data-testid="stMain"] input,
+        [data-testid="stDataFrame"],
+        [data-testid="stVegaLiteChart"] {{
+            font-family: var(--akira-font) !important;
+        }}
+        [data-testid="stMain"] .akira-fechamento-title,
+        [data-testid="stMain"] .akira-kpi-title,
+        [data-testid="stMain"] .akira-panel-title,
+        [data-testid="stMain"] [data-testid="stWidgetLabel"] p {{
+            font-family: var(--akira-font-semibold) !important;
+            font-weight: 600 !important;
+        }}
+        [data-testid="stMain"] .akira-table-total {{
+            font-family: var(--akira-font-bold) !important;
+            font-weight: 700 !important;
         }}
         [data-testid="stMainBlockContainer"] {{
             padding-top: 4.5rem !important;
@@ -151,8 +179,9 @@ def _inject_styles() -> None:
         .akira-fechamento-title {{
             flex: 1;
             text-align: center;
+            font-family: var(--akira-font-semibold);
             font-size: 1.395rem;
-            font-weight: 650;
+            font-weight: 600;
             margin: 0;
             color: #ffffff;
         }}
@@ -180,8 +209,9 @@ def _inject_styles() -> None:
             z-index: 20;
             background: #252423;
             color: #ffffff;
+            font-family: var(--akira-font);
             font-size: 0.78rem;
-            font-weight: 500;
+            font-weight: 400;
             line-height: 1.3;
             padding: 0.4rem 0.55rem;
             border-radius: 6px;
@@ -189,22 +219,25 @@ def _inject_styles() -> None:
             white-space: pre-line;
         }}
         .akira-kpi-title {{
+            font-family: var(--akira-font-semibold);
             font-size: var(--akira-kpi-title);
-            font-weight: 650;
+            font-weight: 600;
             color: #252423;
             margin-bottom: 0.08rem;
             min-height: 0;
             line-height: 1.15;
         }}
         .akira-kpi-value {{
+            font-family: var(--akira-font);
             font-size: var(--akira-kpi-value);
-            font-weight: 700;
+            font-weight: 400;
             color: #12239E;
             line-height: 1.15;
         }}
         .akira-panel-title {{
+            font-family: var(--akira-font-semibold);
             font-size: var(--akira-panel-title);
-            font-weight: 650;
+            font-weight: 600;
             line-height: 1.25;
             margin: 0 0 0.28rem;
             min-height: 1.25em;
@@ -271,8 +304,9 @@ def _inject_styles() -> None:
             margin-top: 0.08rem;
         }}
         .akira-kpi-pair-label {{
+            font-family: var(--akira-font);
             font-size: var(--akira-kpi-pair-label);
-            font-weight: 500;
+            font-weight: 400;
             color: #6b6b6b;
             line-height: 1.15;
         }}
@@ -280,7 +314,9 @@ def _inject_styles() -> None:
             text-align: right;
         }}
         [data-testid="stMain"] [data-testid="stWidgetLabel"] p {{
+            font-family: var(--akira-font-semibold) !important;
             font-size: 0.8rem !important;
+            font-weight: 600 !important;
         }}
         [data-testid="stMain"] [data-testid="stMultiSelect"] {{
             margin-bottom: 0 !important;
@@ -322,6 +358,7 @@ def _inject_styles() -> None:
             color: #fafafa;
             border: 1px solid rgba(250, 250, 250, 0.2);
             border-radius: 8px;
+            font-family: var(--akira-font-bold);
             font-size: 0.875rem;
             font-weight: 700;
         }}
@@ -351,6 +388,43 @@ def _inject_styles() -> None:
             min-height: var(--akira-kpi-gap, 12px) !important;
             margin: 0 !important;
             padding: 0 !important;
+        }}
+        .akira-chart-toolbar {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            min-height: 2rem;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.akira-chart-toolbar) {{
+            align-items: center !important;
+        }}
+        div[data-testid="stElementContainer"]:has([data-testid="stSegmentedControl"]),
+        div[data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]) {{
+            display: flex !important;
+            justify-content: flex-end !important;
+        }}
+        html[data-akira-theme="dark"] [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
+        html:not([data-akira-theme="light"]) [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] {{
+            background: #4f4f4f !important;
+            background-color: #4f4f4f !important;
+            color: #ffffff !important;
+            border: 1px solid #ffffff !important;
+            box-shadow: none !important;
+        }}
+        html[data-akira-theme="dark"] [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] p,
+        html:not([data-akira-theme="light"]) [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] p {{
+            color: #ffffff !important;
+        }}
+        html[data-akira-theme="light"] [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] {{
+            background: #d0d0d0 !important;
+            background-color: #d0d0d0 !important;
+            color: #111111 !important;
+            border: 1px solid #111111 !important;
+            box-shadow: none !important;
+        }}
+        html[data-akira-theme="light"] [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] p {{
+            color: #111111 !important;
         }}
         [data-testid="stVegaLiteChart"] {{
             height: auto !important;
@@ -390,6 +464,12 @@ def _sync_total_footer_theme() -> None:
                 const app = document.querySelector(".stApp");
                 if (!app) return;
                 const style = getComputedStyle(app);
+                const match = style.backgroundColor.match(/[\\d.]+/g);
+                if (match) {
+                    const [red, green, blue] = match.slice(0, 3).map(Number);
+                    const dark = (0.2126 * red) + (0.7152 * green) + (0.0722 * blue) < 140;
+                    document.documentElement.setAttribute("data-akira-theme", dark ? "dark" : "light");
+                }
                 document.querySelectorAll(".akira-table-total").forEach((el) => {
                     el.style.background = style.backgroundColor;
                     el.style.color = style.color;
@@ -397,6 +477,14 @@ def _sync_total_footer_theme() -> None:
             };
             apply();
             setTimeout(apply, 80);
+            const app = document.querySelector(".stApp");
+            if (app && !window.__akiraThemeObserver) {
+                window.__akiraThemeObserver = new MutationObserver(apply);
+                window.__akiraThemeObserver.observe(app, {
+                    attributes: true,
+                    attributeFilter: ["class", "style"],
+                });
+            }
         })();
         </script>
         """,
@@ -633,11 +721,53 @@ def _sync_chart_selection() -> list[pd.Timestamp]:
     ]
 
 
+def _lock_chart_view() -> None:
+    current = st.session_state.get(CHART_VIEW_KEY)
+    if current not in (
+        FECHAMENTO_CHART_VIEW_GENERAL,
+        FECHAMENTO_CHART_VIEW_DETAILED,
+    ):
+        st.session_state[CHART_VIEW_KEY] = st.session_state.get(
+            CHART_VIEW_LAST_KEY,
+            FECHAMENTO_CHART_VIEW_GENERAL,
+        )
+
+
+def _chart_view() -> str:
+    if CHART_VIEW_KEY not in st.session_state:
+        st.session_state[CHART_VIEW_KEY] = FECHAMENTO_CHART_VIEW_GENERAL
+    title_col, control_col = st.columns([3, 1])
+    with title_col:
+        st.markdown(
+            f'<div class="akira-chart-toolbar"><p class="akira-panel-title">{FECHAMENTO_CHART_TITLE}</p></div>',
+            unsafe_allow_html=True,
+        )
+    with control_col:
+        selected = st.segmented_control(
+            "Visualização do gráfico",
+            options=[
+                FECHAMENTO_CHART_VIEW_GENERAL,
+                FECHAMENTO_CHART_VIEW_DETAILED,
+            ],
+            key=CHART_VIEW_KEY,
+            on_change=_lock_chart_view,
+            label_visibility="collapsed",
+            width="content",
+        )
+    if selected not in (
+        FECHAMENTO_CHART_VIEW_GENERAL,
+        FECHAMENTO_CHART_VIEW_DETAILED,
+    ):
+        selected = st.session_state.get(
+            CHART_VIEW_LAST_KEY,
+            FECHAMENTO_CHART_VIEW_GENERAL,
+        )
+    st.session_state[CHART_VIEW_LAST_KEY] = selected
+    return selected
+
+
 def _render_chart(chart_df: pd.DataFrame, selected_dates: list[pd.Timestamp]) -> None:
-    st.markdown(
-        f'<p class="akira-panel-title">{FECHAMENTO_CHART_TITLE}</p>',
-        unsafe_allow_html=True,
-    )
+    chart_view = _chart_view()
     if chart_df.empty:
         st.info("Sem vendas no período selecionado.")
         return
@@ -646,7 +776,8 @@ def _render_chart(chart_df: pd.DataFrame, selected_dates: list[pd.Timestamp]) ->
     plot_df["eixo"] = plot_df["data_venda"].dt.strftime("%d/%m/%y")
     n_days = len(plot_df)
     chart_width = n_days * CHART_DAY_WIDTH
-    needs_scroll = chart_width > CHART_SCROLL_MIN_WIDTH
+    detailed = chart_view == FECHAMENTO_CHART_VIEW_DETAILED
+    needs_scroll = detailed and chart_width > CHART_SCROLL_MIN_WIDTH
     x_field = alt.X(
         "eixo:O",
         title=None,
@@ -666,6 +797,20 @@ def _render_chart(chart_df: pd.DataFrame, selected_dates: list[pd.Timestamp]) ->
     plot_df["selecionado"] = plot_df["data_venda"].isin(selected_iso)
 
     click = alt.selection_point(name="day_click", fields=["data_venda"], empty=False)
+    if selected_iso:
+        bar_color = alt.condition(
+            "datum.selecionado",
+            alt.value("#12239E"),
+            alt.value("#B5B5B5"),
+        )
+        bar_opacity = alt.condition(
+            "datum.selecionado",
+            alt.value(1),
+            alt.value(0.45),
+        )
+    else:
+        bar_color = alt.value("#12239E")
+        bar_opacity = alt.value(1)
     chart = (
         alt.Chart(plot_df)
         .mark_bar()
@@ -676,7 +821,8 @@ def _render_chart(chart_df: pd.DataFrame, selected_dates: list[pd.Timestamp]) ->
                 title=None,
                 axis=alt.Axis(format="~s"),
             ),
-            color=alt.value("#12239E"),
+            color=bar_color,
+            opacity=bar_opacity,
             tooltip=[
                 alt.Tooltip("eixo:N", title="Data"),
                 alt.Tooltip("valor_vendido_brl:N", title=FECHAMENTO_CHART_VALUE),
@@ -684,6 +830,7 @@ def _render_chart(chart_df: pd.DataFrame, selected_dates: list[pd.Timestamp]) ->
         )
         .add_params(click)
         .properties(height=KPI_CHART_HEIGHT)
+        .configure_axis(labelFont="Segoe UI", titleFont="Segoe UI")
     )
     if needs_scroll:
         chart = chart.properties(
@@ -713,53 +860,62 @@ def _render_chart(chart_df: pd.DataFrame, selected_dates: list[pd.Timestamp]) ->
             """,
             unsafe_allow_html=True,
         )
-        st.html(
-            """
-            <script>
-            (() => {
-                const apply = () => {
-                    const wide = document.getElementById("akira-chart-wide");
-                    document.querySelectorAll('[data-testid="stVegaLiteChart"]').forEach((el) => {
-                        const svg = el.querySelector("svg.marks");
-                        const wrap = el.querySelector(".chart-wrapper");
-                        if (!wide || !svg) {
-                            el.classList.remove("akira-chart-scroll");
-                            return;
-                        }
-                        const nativeW = parseFloat(svg.getAttribute("width") || "0");
-                        const nativeH = parseFloat(svg.getAttribute("height") || "0");
-                        if (!nativeW || !nativeH) return;
-                        el.classList.add("akira-chart-scroll");
-                        document.documentElement.style.setProperty("--akira-chart-native-w", nativeW + "px");
-                        document.documentElement.style.setProperty("--akira-chart-native-h", nativeH + "px");
-                        [svg, wrap].forEach((node) => {
-                            if (!node) return;
-                            node.style.setProperty("width", nativeW + "px", "important");
-                            node.style.setProperty("height", nativeH + "px", "important");
-                            node.style.setProperty("max-width", "none", "important");
-                            node.style.setProperty("max-height", "none", "important");
-                        });
+    st.html(
+        """
+        <script>
+        (() => {
+            const clearNode = (node) => {
+                if (!node) return;
+                node.style.removeProperty("width");
+                node.style.removeProperty("height");
+                node.style.removeProperty("max-width");
+                node.style.removeProperty("max-height");
+            };
+            const apply = () => {
+                const wide = document.getElementById("akira-chart-wide");
+                document.querySelectorAll('[data-testid="stVegaLiteChart"]').forEach((el) => {
+                    const svg = el.querySelector("svg.marks");
+                    const wrap = el.querySelector(".chart-wrapper");
+                    if (!wide || !svg) {
+                        el.classList.remove("akira-chart-scroll");
+                        clearNode(svg);
+                        clearNode(wrap);
+                        return;
+                    }
+                    const nativeW = parseFloat(svg.getAttribute("width") || "0");
+                    const nativeH = parseFloat(svg.getAttribute("height") || "0");
+                    if (!nativeW || !nativeH) return;
+                    el.classList.add("akira-chart-scroll");
+                    document.documentElement.style.setProperty("--akira-chart-native-w", nativeW + "px");
+                    document.documentElement.style.setProperty("--akira-chart-native-h", nativeH + "px");
+                    [svg, wrap].forEach((node) => {
+                        if (!node) return;
+                        node.style.setProperty("width", nativeW + "px", "important");
+                        node.style.setProperty("height", nativeH + "px", "important");
+                        node.style.setProperty("max-width", "none", "important");
+                        node.style.setProperty("max-height", "none", "important");
                     });
-                };
-                window.__akiraChartScroll = apply;
-                apply();
-                if (!window.__akiraChartScrollObserver) {
-                    window.__akiraChartScrollObserver = new MutationObserver(() => {
-                        if (window.__akiraChartScroll) window.__akiraChartScroll();
-                    });
-                    window.__akiraChartScrollObserver.observe(document.body, {
-                        childList: true,
-                        subtree: true,
-                        attributes: true,
-                        attributeFilter: ["width", "height", "viewBox"],
-                    });
-                }
-                [80, 250, 800, 1600, 3000].forEach((ms) => setTimeout(apply, ms));
-            })();
-            </script>
-            """,
-            unsafe_allow_javascript=True,
-        )
+                });
+            };
+            window.__akiraChartScroll = apply;
+            apply();
+            if (!window.__akiraChartScrollObserver) {
+                window.__akiraChartScrollObserver = new MutationObserver(() => {
+                    if (window.__akiraChartScroll) window.__akiraChartScroll();
+                });
+                window.__akiraChartScrollObserver.observe(document.body, {
+                    childList: true,
+                    subtree: true,
+                    attributes: true,
+                    attributeFilter: ["width", "height", "viewBox"],
+                });
+            }
+            [80, 250, 800, 1600, 3000].forEach((ms) => setTimeout(apply, ms));
+        })();
+        </script>
+        """,
+        unsafe_allow_javascript=True,
+    )
 
 
 def _render_matrix(products: pd.DataFrame) -> None:

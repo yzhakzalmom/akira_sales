@@ -305,10 +305,10 @@ def daily_sales_chart_data(sales: pd.DataFrame) -> pd.DataFrame:
 
     grouped = (
         sales.groupby(["data_venda", "ano_venda", "mes_venda", "dia_venda"], as_index=False)[
-            "total_vendas"
+            "receita_por_produto"
         ]
         .sum()
-        .rename(columns={"total_vendas": "valor_vendido"})
+        .rename(columns={"receita_por_produto": "valor_vendido"})
         .sort_values("data_venda")
         .reset_index(drop=True)
     )
