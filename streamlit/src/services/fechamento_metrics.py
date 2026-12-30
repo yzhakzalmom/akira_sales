@@ -191,20 +191,20 @@ def compute_measures(
     lucro_bruto = _profit(
         fat_liquido,
         total_custos_prod,
-        total_outros_custos,
+        total_outros_custos_lucro,
         filtered.day_filtered,
         day_ratio,
     )
     lucro_liquido = _profit(
         fat_liquido,
         total_custos_prod,
-        total_outros_custos_lucro,
+        total_outros_custos,
         filtered.day_filtered,
         day_ratio,
     )
     lucro_estatico = fat_liquido - total_custos_prod - total_outros_custos
     lucro_dinamico = fat_liquido - total_custos_prod - (total_outros_custos * day_ratio)
-    lucro = lucro_bruto
+    lucro = lucro_liquido
     margem_lucro = _divide(lucro_bruto, fat_bruto_nf)
     margem_lucro_liquido = _divide(lucro_liquido, fat_bruto_nf)
 

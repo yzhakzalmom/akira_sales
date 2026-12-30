@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 
 import altair as alt
@@ -25,6 +26,12 @@ MONTH_LABELS = {int(number): name.capitalize() for name, number in get_months().
 QUARTER_LABELS = {1: "T1", 2: "T2", 3: "T3", 4: "T4"}
 DAY_SELECT_KEY = "fechamento_selected_dates"
 CHART_KEY = "fechamento_daily_chart"
+KPI_CARD_HEIGHT = 128
+KPI_ROW_GAP = 12
+KPI_TABLE_HEIGHT = KPI_CARD_HEIGHT * 2 + KPI_ROW_GAP
+KPI_OTHER_COSTS_HEIGHT = KPI_TABLE_HEIGHT
+KPI_CHART_HEIGHT = 240
+TABLE_TOTAL_HEIGHT = 35
 
 
 def _logo_src(file_name: str) -> str:
@@ -55,20 +62,45 @@ def format_int(value: float | None) -> str:
     return f"{int(value):,}".replace(",", ".")
 
 
-def _style_total_row(display: pd.DataFrame):
-    def _bold_total(row: pd.Series) -> list[str]:
-        if str(row.iloc[0]) == "Total":
-            return ["font-weight: bold"] * len(row)
-        return [""] * len(row)
-
-    return display.style.apply(_bold_total, axis=1)
+def _split_total_row(display: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series | None]:
+    if display.empty or str(display.iloc[-1, 0]) != "Total":
+        return display, None
+    return display.iloc[:-1].reset_index(drop=True), display.iloc[-1]
 
 
-def _cost_table_column_config(*columns: str) -> dict:
+def _cost_table_column_config(columns: list[str]) -> dict:
     return {
-        column: st.column_config.TextColumn(column, width=None)
+        column: st.column_config.TextColumn(column, width=1)
         for column in columns
     }
+
+
+def _render_pinned_total(total: pd.Series | None, columns: list[str]) -> None:
+    if total is None:
+        return
+    cells = "".join(
+        f'<div class="akira-table-total-cell">{html.escape(str(total[column]))}</div>'
+        for column in columns
+    )
+    st.markdown(
+        (
+            f'<div class="akira-table-total" style="grid-template-columns: repeat({len(columns)}, minmax(0, 1fr));">'
+            f"{cells}</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def _render_cost_table(display: pd.DataFrame, columns: list[str], height: int) -> None:
+    body, total = _split_total_row(display)
+    st.dataframe(
+        body,
+        hide_index=True,
+        width="stretch",
+        height=height - TABLE_TOTAL_HEIGHT,
+        column_config=_cost_table_column_config(columns),
+    )
+    _render_pinned_total(total, columns)
 
 
 @st.cache_data(show_spinner="Carregando dados de fechamento...")
@@ -78,9 +110,31 @@ def _cached_model() -> dict[str, pd.DataFrame]:
 
 def _inject_styles() -> None:
     st.markdown(
-        """
+        f"""
         <style>
-        .akira-fechamento-header {
+        :root {{
+            --akira-kpi-h: {KPI_CARD_HEIGHT}px;
+            --akira-row-gap: {KPI_ROW_GAP}px;
+            --akira-table-h: {KPI_TABLE_HEIGHT}px;
+            --akira-chart-h: {KPI_CHART_HEIGHT}px;
+            --akira-kpi-title: 1rem;
+            --akira-kpi-value: 1.2rem;
+            --akira-kpi-pair-label: 0.875rem;
+            --akira-panel-title: 0.875rem;
+            --akira-table-total-h: {TABLE_TOTAL_HEIGHT}px;
+        }}
+        [data-testid="stMainBlockContainer"] {{
+            padding-top: 4.5rem !important;
+            padding-bottom: 0.8rem !important;
+            max-width: 100% !important;
+        }}
+        [data-testid="stMain"] [data-testid="stVerticalBlock"] {{
+            gap: 0.35rem;
+        }}
+        [data-testid="stMain"] [data-testid="stHorizontalBlock"] [data-testid="stVerticalBlock"] {{
+            gap: 0 !important;
+        }}
+        .akira-fechamento-header {{
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -88,59 +142,295 @@ def _inject_styles() -> None:
             background: #252423;
             color: #ffffff;
             border-radius: 8px;
-            padding: 0.65rem 1rem;
-            margin-bottom: 0.85rem;
-        }
-        .akira-fechamento-header img { height: 48px; width: auto; }
-        .akira-fechamento-title {
+            padding: 0.585rem 1rem;
+            margin-bottom: 0.7rem;
+        }}
+        .akira-fechamento-header img {{ height: 43px; width: auto; }}
+        .akira-fechamento-title {{
             flex: 1;
             text-align: center;
-            font-size: 1.55rem;
+            font-size: 1.395rem;
             font-weight: 650;
             margin: 0;
             color: #ffffff;
-        }
-        .akira-kpi-section {
-            height: 1.5rem;
-        }
-        .akira-kpi-card {
+        }}
+        .akira-kpi-card {{
             background: #ffffff;
             border: 1px solid #d0d0d0;
             border-radius: 8px;
-            padding: 0.85rem 0.9rem 0.95rem;
-            min-height: 172px;
+            padding: calc(var(--akira-kpi-h) / 8) 12.5%;
+            height: var(--akira-kpi-h);
+            min-height: var(--akira-kpi-h);
             box-sizing: border-box;
             box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-        }
-        .akira-kpi-title {
-            font-size: 0.92rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-evenly;
+            overflow: visible;
+            position: relative;
+        }}
+        .akira-kpi-card[data-tooltip]:hover::after {{
+            content: attr(data-tooltip);
+            position: absolute;
+            left: 0.6rem;
+            right: 0.6rem;
+            bottom: calc(100% + 6px);
+            z-index: 20;
+            background: #252423;
+            color: #ffffff;
+            font-size: 0.78rem;
+            font-weight: 500;
+            line-height: 1.3;
+            padding: 0.4rem 0.55rem;
+            border-radius: 6px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+            white-space: pre-line;
+        }}
+        .akira-kpi-title {{
+            font-size: var(--akira-kpi-title);
             font-weight: 650;
             color: #252423;
-            margin-bottom: 0.45rem;
-            min-height: 2.4em;
-            line-height: 1.2;
-        }
-        .akira-kpi-value {
-            font-size: 1.45rem;
+            margin-bottom: 0.08rem;
+            min-height: 0;
+            line-height: 1.15;
+        }}
+        .akira-kpi-value {{
+            font-size: var(--akira-kpi-value);
             font-weight: 700;
             color: #12239E;
-            line-height: 1.2;
-        }
-        .akira-kpi-sub {
-            margin-top: 0.42rem;
-            font-size: 1.05rem;
+            line-height: 1.15;
+        }}
+        .akira-panel-title {{
+            font-size: var(--akira-panel-title);
             font-weight: 650;
-            color: #252423;
             line-height: 1.25;
-        }
-        .akira-panel-title {
-            font-size: 0.95rem;
-            font-weight: 650;
-            margin: 0 0 0.45rem;
-        }
+            margin: 0 0 0.28rem;
+            min-height: 1.25em;
+        }}
+        .akira-row-gap {{
+            height: var(--akira-row-gap);
+        }}
+        .akira-section-gap {{
+            height: 0.7rem;
+        }}
+        .akira-title-spacer {{
+            height: var(--akira-title-block, calc(var(--akira-panel-title) * 1.25 + 0.28rem));
+        }}
+        div[data-testid="stElementContainer"]:has(.akira-panel-title),
+        div[data-testid="stMarkdown"]:has(.akira-panel-title),
+        div[data-testid="stMarkdown"]:has(.akira-panel-title) > div,
+        div[data-testid="stMarkdownContainer"]:has(.akira-panel-title) {{
+            height: auto !important;
+            min-height: calc(var(--akira-panel-title) * 1.25 + 0.28rem) !important;
+            margin: 0 !important;
+            overflow: visible !important;
+        }}
+        div[data-testid="stElementContainer"]:has(.akira-kpi-card),
+        div[data-testid="stMarkdown"]:has(.akira-kpi-card),
+        div[data-testid="stMarkdown"]:has(.akira-kpi-card) > div,
+        div[data-testid="stMarkdownContainer"]:has(.akira-kpi-card) {{
+            height: var(--akira-kpi-h) !important;
+            min-height: var(--akira-kpi-h) !important;
+            margin: 0 !important;
+            overflow: visible !important;
+        }}
+        div[data-testid="stElementContainer"]:has(.akira-row-gap),
+        div[data-testid="stMarkdown"]:has(.akira-row-gap),
+        div[data-testid="stMarkdown"]:has(.akira-row-gap) > div,
+        div[data-testid="stMarkdownContainer"]:has(.akira-row-gap) {{
+            height: var(--akira-row-gap) !important;
+            min-height: var(--akira-row-gap) !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+        div[data-testid="stElementContainer"]:has(.akira-section-gap),
+        div[data-testid="stMarkdown"]:has(.akira-section-gap),
+        div[data-testid="stMarkdown"]:has(.akira-section-gap) > div,
+        div[data-testid="stMarkdownContainer"]:has(.akira-section-gap) {{
+            height: 0.7rem !important;
+            min-height: 0.7rem !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+        div[data-testid="stElementContainer"]:has(.akira-title-spacer),
+        div[data-testid="stMarkdown"]:has(.akira-title-spacer),
+        div[data-testid="stMarkdown"]:has(.akira-title-spacer) > div,
+        div[data-testid="stMarkdownContainer"]:has(.akira-title-spacer) {{
+            height: var(--akira-title-block, calc(var(--akira-panel-title) * 1.25 + 0.28rem)) !important;
+            min-height: var(--akira-title-block, calc(var(--akira-panel-title) * 1.25 + 0.28rem)) !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+        .akira-kpi-pair {{
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.5rem;
+            margin-top: 0.08rem;
+        }}
+        .akira-kpi-pair-label {{
+            font-size: var(--akira-kpi-pair-label);
+            font-weight: 500;
+            color: #6b6b6b;
+            line-height: 1.15;
+        }}
+        .akira-kpi-pair .akira-kpi-value {{
+            text-align: right;
+        }}
+        [data-testid="stMain"] [data-testid="stWidgetLabel"] p {{
+            font-size: 0.8rem !important;
+        }}
+        [data-testid="stMain"] [data-testid="stMultiSelect"] {{
+            margin-bottom: 0 !important;
+        }}
+        [data-testid="stMain"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div {{
+            min-height: 32px !important;
+        }}
+        [data-testid="stMain"] [data-testid="stMultiSelect"] [data-baseweb="tag"] {{
+            height: 22px !important;
+            font-size: 0.78rem !important;
+            background-color: #12239E !important;
+            color: #ffffff !important;
+        }}
+        [data-testid="stMain"] [data-testid="stMultiSelect"] [data-baseweb="tag"] span,
+        [data-testid="stMain"] [data-testid="stMultiSelect"] [data-baseweb="tag"] svg {{
+            color: #ffffff !important;
+            fill: #ffffff !important;
+        }}
+        div[data-testid="stElementContainer"]:has([data-testid="stDataFrame"]):not(:has([aria-label="Close fullscreen"])),
+        div[data-testid="stElementContainer"]:has([data-testid="stDataFrame"]):not(:has([aria-label="Close fullscreen"])) [data-testid="stDataFrame"],
+        div[data-testid="stElementContainer"]:has([data-testid="stDataFrame"]):not(:has([aria-label="Close fullscreen"])) [data-testid="stDataFrameResizable"] {{
+            height: calc(var(--akira-table-h) - var(--akira-table-total-h)) !important;
+            min-height: calc(var(--akira-table-h) - var(--akira-table-total-h)) !important;
+            margin: 0 !important;
+        }}
+        div[data-testid="stElementContainer"]:has([aria-label="Close fullscreen"]) [data-testid="stDataFrame"],
+        div[data-testid="stElementContainer"]:has([aria-label="Close fullscreen"]) [data-testid="stDataFrameResizable"] {{
+            height: calc(100vh - 6rem) !important;
+            min-height: calc(100vh - 6rem) !important;
+        }}
+        .akira-table-total {{
+            display: grid;
+            align-items: center;
+            height: var(--akira-table-total-h);
+            min-height: var(--akira-table-total-h);
+            box-sizing: border-box;
+            padding: 0 0.55rem;
+            background: #0e1117;
+            color: #fafafa;
+            border: 1px solid rgba(250, 250, 250, 0.2);
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 700;
+        }}
+        .akira-table-total-cell {{
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            padding: 0 0.55rem;
+        }}
+        div[data-testid="stElementContainer"]:has(.akira-table-total),
+        div[data-testid="stMarkdown"]:has(.akira-table-total),
+        div[data-testid="stMarkdown"]:has(.akira-table-total) > div,
+        div[data-testid="stMarkdownContainer"]:has(.akira-table-total) {{
+            height: var(--akira-table-total-h) !important;
+            min-height: var(--akira-table-total-h) !important;
+            margin: 0 !important;
+            overflow: visible !important;
+        }}
+        .akira-kpi-gap {{
+            height: var(--akira-kpi-gap, 12px);
+        }}
+        div[data-testid="stElementContainer"]:has(.akira-kpi-gap),
+        div[data-testid="stMarkdown"]:has(.akira-kpi-gap),
+        div[data-testid="stMarkdown"]:has(.akira-kpi-gap) > div,
+        div[data-testid="stMarkdownContainer"]:has(.akira-kpi-gap) {{
+            height: var(--akira-kpi-gap, 12px) !important;
+            min-height: var(--akira-kpi-gap, 12px) !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }}
+        [data-testid="stVegaLiteChart"],
+        [data-testid="stVegaLiteChart"] .chart-wrapper,
+        [data-testid="stVegaLiteChart"] svg.marks {{
+            height: var(--akira-chart-h) !important;
+            max-height: var(--akira-chart-h) !important;
+            width: 100% !important;
+        }}
         </style>
         """,
         unsafe_allow_html=True,
+    )
+
+
+def _sync_total_footer_theme() -> None:
+    st.html(
+        """
+        <script>
+        (() => {
+            const apply = () => {
+                const app = document.querySelector(".stApp");
+                if (!app) return;
+                const style = getComputedStyle(app);
+                document.querySelectorAll(".akira-table-total").forEach((el) => {
+                    el.style.background = style.backgroundColor;
+                    el.style.color = style.color;
+                });
+            };
+            apply();
+            setTimeout(apply, 80);
+        })();
+        </script>
+        """,
+        unsafe_allow_javascript=True,
+    )
+
+
+def _align_kpis_to_tables() -> None:
+    st.html(
+        """
+        <script>
+        (() => {
+            const apply = () => {
+                const tables = [...document.querySelectorAll('[data-testid="stDataFrame"]')];
+                const totals = [...document.querySelectorAll(".akira-table-total")];
+                const columns = [...document.querySelectorAll('[data-testid="stHorizontalBlock"]')]
+                    .map((block) => [...block.querySelectorAll(":scope > [data-testid='stColumn'], :scope > div")])
+                    .find((cols) => cols.length === 3 && cols[0].querySelectorAll(".akira-kpi-card").length === 4);
+                if (tables.length < 2 || totals.length < 2 || !columns) return;
+                const title = [...document.querySelectorAll(".akira-panel-title")]
+                    .find((el) => el.textContent.trim() === "Indicadores");
+                const titleWrap = title && title.closest('[data-testid="stElementContainer"]');
+                if (titleWrap) {
+                    document.documentElement.style.setProperty(
+                        "--akira-title-block",
+                        titleWrap.getBoundingClientRect().height + "px"
+                    );
+                }
+                const top = tables[0].getBoundingClientRect().top;
+                const bottom = totals[1].getBoundingClientRect().bottom;
+                columns.slice(0, 2).forEach((column) => {
+                    const cards = [...column.querySelectorAll(".akira-kpi-card")];
+                    const gaps = [...column.querySelectorAll(".akira-kpi-gap")];
+                    if (cards.length !== 4 || gaps.length !== 3) return;
+                    const cardsHeight = cards.reduce((sum, card) => sum + card.getBoundingClientRect().height, 0);
+                    const gap = Math.max(8, (bottom - top - cardsHeight) / 3);
+                    document.documentElement.style.setProperty("--akira-kpi-gap", gap + "px");
+                });
+            };
+            apply();
+            const observer = new MutationObserver(apply);
+            observer.observe(document.body, { childList: true, subtree: true });
+            setTimeout(apply, 80);
+            setTimeout(apply, 250);
+            setTimeout(apply, 800);
+            setTimeout(apply, 1600);
+            setTimeout(() => observer.disconnect(), 15000);
+            window.addEventListener("resize", apply);
+        })();
+        </script>
+        """,
+        unsafe_allow_javascript=True,
     )
 
 
@@ -152,7 +442,7 @@ def _render_header() -> None:
         <div class="akira-fechamento-header">
             <img id="akira-fechamento-logo" src={white_logo} alt="Akira">
             <p class="akira-fechamento-title">{FECHAMENTO_PAGE_HEADER}</p>
-            <div style="width: 48px;"></div>
+            <div style="width: 43px;"></div>
         </div>
         <script>
         (() => {{
@@ -167,28 +457,60 @@ def _render_header() -> None:
     )
 
 
+def _tooltip_attr(description: str) -> str:
+    return html.escape(description, quote=True).replace("\n", "&#10;")
+
+
+def _pair_rows(details: list[tuple[str, str]]) -> str:
+    return "".join(
+        (
+            '<div class="akira-kpi-pair">'
+            f'<span class="akira-kpi-pair-label">{html.escape(label)}</span>'
+            f'<span class="akira-kpi-value">{html.escape(value)}</span>'
+            "</div>"
+        )
+        for label, value in details
+    )
+
+
 def _kpi_card(
     title: str,
     value: str,
-    subtitle: str | list[str] | None = None,
+    description: str,
+    details: list[tuple[str, str]] | None = None,
 ) -> None:
-    if subtitle is None:
-        lines: list[str] = []
-    elif isinstance(subtitle, str):
-        lines = [subtitle]
-    else:
-        lines = subtitle
-    subtitle_html = "".join(
-        f'<div class="akira-kpi-sub">{line}</div>' for line in lines
+    details_html = _pair_rows(details or [])
+    value_html = (
+        f'<div class="akira-kpi-value">{html.escape(value)}</div>' if value else ""
     )
     st.markdown(
-        f"""
-        <div class="akira-kpi-card">
-            <div class="akira-kpi-title">{title}</div>
-            <div class="akira-kpi-value">{value}</div>
-            {subtitle_html}
-        </div>
-        """,
+        (
+            f'<div class="akira-kpi-card" data-tooltip="{_tooltip_attr(description)}">'
+            f'<div class="akira-kpi-title">{html.escape(title)}</div>'
+            f"{value_html}{details_html}</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def _spacer(css_class: str) -> None:
+    st.markdown(f'<div class="{css_class}"></div>', unsafe_allow_html=True)
+
+
+def _kpi_pair_card(
+    title: str,
+    description: str,
+    primary_label: str,
+    primary_value: str,
+    secondary_label: str,
+    secondary_value: str,
+) -> None:
+    st.markdown(
+        (
+            f'<div class="akira-kpi-card akira-kpi-card-pair" data-tooltip="{_tooltip_attr(description)}">'
+            f'<div class="akira-kpi-title">{html.escape(title)}</div>'
+            f"{_pair_rows([(primary_label, primary_value), (secondary_label, secondary_value)])}</div>"
+        ),
         unsafe_allow_html=True,
     )
 
@@ -329,18 +651,14 @@ def _render_chart(chart_df: pd.DataFrame, selected_dates: list[pd.Timestamp]) ->
                 title=None,
                 axis=alt.Axis(format="~s"),
             ),
-            color=alt.condition(
-                alt.datum.selecionado,
-                alt.value("#12239E"),
-                alt.value("#5B9BD5"),
-            ),
+            color=alt.value("#12239E"),
             tooltip=[
                 alt.Tooltip("data_venda:N", title="Data"),
                 alt.Tooltip("valor_vendido_brl:N", title=FECHAMENTO_CHART_VALUE),
             ],
         )
         .add_params(click)
-        .properties(height=320)
+        .properties(height=KPI_CHART_HEIGHT)
     )
 
     st.altair_chart(
@@ -375,16 +693,10 @@ def _render_matrix(products: pd.DataFrame) -> None:
     display = display[
         [FECHAMENTO_MATRIX_PRODUCT, FECHAMENTO_MATRIX_QTY, FECHAMENTO_MATRIX_COST]
     ]
-    st.dataframe(
-        _style_total_row(display),
-        hide_index=True,
-        width="stretch",
-        height=250,
-        column_config=_cost_table_column_config(
-            FECHAMENTO_MATRIX_PRODUCT,
-            FECHAMENTO_MATRIX_QTY,
-            FECHAMENTO_MATRIX_COST,
-        ),
+    _render_cost_table(
+        display,
+        [FECHAMENTO_MATRIX_PRODUCT, FECHAMENTO_MATRIX_QTY, FECHAMENTO_MATRIX_COST],
+        KPI_TABLE_HEIGHT,
     )
 
 
@@ -400,18 +712,13 @@ def _render_other_costs(other_costs: pd.DataFrame) -> None:
 
     display = table.copy()
     display["Custo"] = display["Custo"].map(format_brl)
-    st.dataframe(
-        _style_total_row(display),
-        hide_index=True,
-        width="stretch",
-        height=280,
-        column_config=_cost_table_column_config("Descrição", "Custo"),
-    )
+    _render_cost_table(display, ["Descrição", "Custo"], KPI_OTHER_COSTS_HEIGHT)
 
 
 def render_fechamento_dashboard() -> None:
     _inject_styles()
     _render_header()
+    _sync_total_footer_theme()
 
     try:
         model = _cached_model()
@@ -445,61 +752,83 @@ def render_fechamento_dashboard() -> None:
     filtered = filter_model(sales, products, other_costs, context)
     measures = compute_measures(filtered, sales)
 
-    st.markdown('<div class="akira-kpi-section"></div>', unsafe_allow_html=True)
-    kpi_area, tables = st.columns([3.15, 1.15])
-    with kpi_area:
+    left, mid, right = st.columns(3)
+    with left:
         st.markdown(
             f'<p class="akira-panel-title">{FECHAMENTO_KPI_SECTION_TITLE}</p>',
             unsafe_allow_html=True,
         )
-        row1 = st.columns(3)
-        with row1[0]:
-            _kpi_card(
-                FECHAMENTO_KPI_FAT_BRUTO,
-                format_brl(measures["fat_bruto"]),
-                subtitle=f"{FECHAMENTO_KPI_CANCEL_QTD}: {format_int(measures['qtd_vendas'])}",
-            )
-        with row1[1]:
-            _kpi_card(FECHAMENTO_KPI_REPASSE, format_brl(measures["repasse_meli"]))
-        with row1[2]:
-            _kpi_card(FECHAMENTO_KPI_FAT_LIQUIDO, format_brl(measures["fat_liquido"]))
-
-        st.write("")
-        row2 = st.columns(3)
-        with row2[0]:
-            _kpi_card(
-                FECHAMENTO_KPI_CANCEL,
-                format_int(measures["qtd_cancel_reembolsos"]),
-                subtitle=[
-                    f"{FECHAMENTO_KPI_CANCEL_VALOR}: {format_brl(measures['total_cancel_reembolsos'])}",
-                    f"{FECHAMENTO_KPI_CANCEL_PCT}: {format_pct(measures['pct_cancel_reembolsos'])}",
-                ],
-            )
-        with row2[1]:
-            _kpi_card(FECHAMENTO_KPI_LUCRO_BRUTO, format_brl(measures["lucro_bruto"]))
-        with row2[2]:
-            _kpi_card(FECHAMENTO_KPI_MARGEM_BRUTA, format_pct(measures["margem_lucro"]))
-
-        st.write("")
-        row3 = st.columns(3)
-        with row3[0]:
-            _kpi_card(FECHAMENTO_KPI_FAT_BRUTO_NF, format_brl(measures["fat_bruto_nf"]))
-        with row3[1]:
-            _kpi_card(FECHAMENTO_KPI_LUCRO_LIQUIDO, format_brl(measures["lucro_liquido"]))
-        with row3[2]:
-            _kpi_card(
-                FECHAMENTO_KPI_MARGEM_LIQUIDA,
-                format_pct(measures["margem_lucro_liquido"]),
-            )
-
-        st.write("")
-        row4 = st.columns(3)
-        with row4[0]:
-            _kpi_card(FECHAMENTO_KPI_IMPOSTO, format_brl(measures["imposto_estimado"]))
-    with tables:
+        _kpi_card(
+            FECHAMENTO_KPI_FAT_BRUTO,
+            "",
+            FECHAMENTO_KPI_DESC_FAT_BRUTO,
+            details=[
+                (FECHAMENTO_KPI_VALOR, format_brl(measures["fat_bruto"])),
+                (FECHAMENTO_KPI_VENDAS, format_int(measures["qtd_vendas"])),
+            ],
+        )
+        _spacer("akira-kpi-gap")
+        _kpi_card(
+            FECHAMENTO_KPI_CANCEL,
+            "",
+            FECHAMENTO_KPI_DESC_CANCEL,
+            details=[
+                (FECHAMENTO_KPI_CANCEL_QTD, format_int(measures["qtd_cancel_reembolsos"])),
+                (FECHAMENTO_KPI_CANCEL_VALOR, format_brl(measures["total_cancel_reembolsos"])),
+                (FECHAMENTO_KPI_CANCEL_PCT, format_pct(measures["pct_cancel_reembolsos"])),
+            ],
+        )
+        _spacer("akira-kpi-gap")
+        _kpi_card(
+            FECHAMENTO_KPI_FAT_BRUTO_NF,
+            format_brl(measures["fat_bruto_nf"]),
+            FECHAMENTO_KPI_DESC_FAT_BRUTO_NF,
+        )
+        _spacer("akira-kpi-gap")
+        _kpi_card(
+            FECHAMENTO_KPI_IMPOSTO,
+            format_brl(measures["imposto_estimado"]),
+            FECHAMENTO_KPI_DESC_IMPOSTO,
+        )
+    with mid:
+        _spacer("akira-title-spacer")
+        _kpi_card(
+            FECHAMENTO_KPI_REPASSE,
+            format_brl(measures["repasse_meli"]),
+            FECHAMENTO_KPI_DESC_REPASSE,
+        )
+        _spacer("akira-kpi-gap")
+        _kpi_card(
+            FECHAMENTO_KPI_FAT_LIQUIDO,
+            format_brl(measures["fat_liquido"]),
+            FECHAMENTO_KPI_DESC_FAT_LIQUIDO,
+        )
+        _spacer("akira-kpi-gap")
+        _kpi_pair_card(
+            FECHAMENTO_KPI_LUCRO,
+            FECHAMENTO_KPI_DESC_LUCRO,
+            FECHAMENTO_KPI_BRUTO,
+            format_brl(measures["lucro_bruto"]),
+            FECHAMENTO_KPI_LIQUIDO,
+            format_brl(measures["lucro_liquido"]),
+        )
+        _spacer("akira-kpi-gap")
+        _kpi_pair_card(
+            FECHAMENTO_KPI_MARGEM,
+            FECHAMENTO_KPI_DESC_MARGEM,
+            FECHAMENTO_KPI_BRUTO,
+            format_pct(measures["margem_lucro"]),
+            FECHAMENTO_KPI_LIQUIDO,
+            format_pct(measures["margem_lucro_liquido"]),
+        )
+    with right:
         _render_matrix(filtered.products)
-        st.write("")
+        _spacer("akira-section-gap")
         _render_other_costs(filtered.other_costs)
 
-    st.write("")
-    _render_chart(daily_sales_chart_data(filtered.sales_for_chart), selected_dates)
+    _spacer("akira-section-gap")
+    _render_chart(
+        daily_sales_chart_data(filtered.sales_for_chart),
+        selected_dates,
+    )
+    _align_kpis_to_tables()
