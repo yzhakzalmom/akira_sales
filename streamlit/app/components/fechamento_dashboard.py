@@ -32,6 +32,8 @@ KPI_TABLE_HEIGHT = KPI_CARD_HEIGHT * 2 + KPI_ROW_GAP
 KPI_OTHER_COSTS_HEIGHT = KPI_TABLE_HEIGHT
 KPI_CHART_HEIGHT = 240
 TABLE_TOTAL_HEIGHT = 35
+CHART_DAY_WIDTH = 40
+CHART_SCROLL_MIN_WIDTH = 1400
 
 
 def _logo_src(file_name: str) -> str:
@@ -350,12 +352,28 @@ def _inject_styles() -> None:
             margin: 0 !important;
             padding: 0 !important;
         }}
-        [data-testid="stVegaLiteChart"],
-        [data-testid="stVegaLiteChart"] .chart-wrapper,
-        [data-testid="stVegaLiteChart"] svg.marks {{
+        [data-testid="stVegaLiteChart"] {{
+            height: auto !important;
+            max-height: none !important;
+            width: 100% !important;
+            overflow-x: auto !important;
+            overflow-y: hidden !important;
+        }}
+        body:not(:has(#akira-chart-wide)) [data-testid="stVegaLiteChart"] .chart-wrapper,
+        body:not(:has(#akira-chart-wide)) [data-testid="stVegaLiteChart"] svg.marks {{
             height: var(--akira-chart-h) !important;
             max-height: var(--akira-chart-h) !important;
             width: 100% !important;
+        }}
+        body:has(#akira-chart-wide) [data-testid="stVegaLiteChart"] {{
+            width: 100% !important;
+        }}
+        body:has(#akira-chart-wide) [data-testid="stVegaLiteChart"] .chart-wrapper,
+        body:has(#akira-chart-wide) [data-testid="stVegaLiteChart"] svg.marks {{
+            width: var(--akira-chart-native-w) !important;
+            height: var(--akira-chart-native-h) !important;
+            max-width: none !important;
+            max-height: none !important;
         }}
         </style>
         """,
@@ -625,13 +643,20 @@ def _render_chart(chart_df: pd.DataFrame, selected_dates: list[pd.Timestamp]) ->
         return
 
     plot_df = chart_df.copy()
-    single_month = plot_df["mes_venda"].nunique() == 1 and plot_df["ano_venda"].nunique() == 1
-    if single_month:
-        plot_df["eixo"] = plot_df["dia_venda"].astype(int)
-        x_field = alt.X("eixo:O", title=None, axis=alt.Axis(labelAngle=0))
-    else:
-        plot_df["eixo"] = plot_df["data_venda"].dt.strftime("%d/%m")
-        x_field = alt.X("eixo:O", title=None, sort=None, axis=alt.Axis(labelAngle=-40))
+    plot_df["eixo"] = plot_df["data_venda"].dt.strftime("%d/%m/%y")
+    n_days = len(plot_df)
+    chart_width = n_days * CHART_DAY_WIDTH
+    needs_scroll = chart_width > CHART_SCROLL_MIN_WIDTH
+    x_field = alt.X(
+        "eixo:O",
+        title=None,
+        sort=None,
+        axis=alt.Axis(
+            labelAngle=-90 if needs_scroll else -40,
+            labelOverlap=False if needs_scroll else "parity",
+            labelLimit=80,
+        ),
+    )
 
     plot_df["data_venda"] = plot_df["data_venda"].dt.strftime("%Y-%m-%d")
     plot_df["valor_vendido_brl"] = plot_df["valor_vendido"].map(format_brl)
@@ -653,21 +678,88 @@ def _render_chart(chart_df: pd.DataFrame, selected_dates: list[pd.Timestamp]) ->
             ),
             color=alt.value("#12239E"),
             tooltip=[
-                alt.Tooltip("data_venda:N", title="Data"),
+                alt.Tooltip("eixo:N", title="Data"),
                 alt.Tooltip("valor_vendido_brl:N", title=FECHAMENTO_CHART_VALUE),
             ],
         )
         .add_params(click)
         .properties(height=KPI_CHART_HEIGHT)
     )
+    if needs_scroll:
+        chart = chart.properties(
+            width=alt.Step(CHART_DAY_WIDTH),
+            autosize=alt.AutoSizeParams(type="pad", contains="padding"),
+        )
 
     st.altair_chart(
         chart,
-        width="stretch",
+        width="content" if needs_scroll else "stretch",
         on_select="rerun",
         selection_mode="day_click",
         key=CHART_KEY,
     )
+    if needs_scroll:
+        fallback_w = n_days * CHART_DAY_WIDTH + 80
+        fallback_h = KPI_CHART_HEIGHT + 90
+        st.markdown(
+            f"""
+            <div id="akira-chart-wide" hidden></div>
+            <style>
+            :root {{
+                --akira-chart-native-w: {fallback_w}px;
+                --akira-chart-native-h: {fallback_h}px;
+            }}
+            </style>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.html(
+            """
+            <script>
+            (() => {
+                const apply = () => {
+                    const wide = document.getElementById("akira-chart-wide");
+                    document.querySelectorAll('[data-testid="stVegaLiteChart"]').forEach((el) => {
+                        const svg = el.querySelector("svg.marks");
+                        const wrap = el.querySelector(".chart-wrapper");
+                        if (!wide || !svg) {
+                            el.classList.remove("akira-chart-scroll");
+                            return;
+                        }
+                        const nativeW = parseFloat(svg.getAttribute("width") || "0");
+                        const nativeH = parseFloat(svg.getAttribute("height") || "0");
+                        if (!nativeW || !nativeH) return;
+                        el.classList.add("akira-chart-scroll");
+                        document.documentElement.style.setProperty("--akira-chart-native-w", nativeW + "px");
+                        document.documentElement.style.setProperty("--akira-chart-native-h", nativeH + "px");
+                        [svg, wrap].forEach((node) => {
+                            if (!node) return;
+                            node.style.setProperty("width", nativeW + "px", "important");
+                            node.style.setProperty("height", nativeH + "px", "important");
+                            node.style.setProperty("max-width", "none", "important");
+                            node.style.setProperty("max-height", "none", "important");
+                        });
+                    });
+                };
+                window.__akiraChartScroll = apply;
+                apply();
+                if (!window.__akiraChartScrollObserver) {
+                    window.__akiraChartScrollObserver = new MutationObserver(() => {
+                        if (window.__akiraChartScroll) window.__akiraChartScroll();
+                    });
+                    window.__akiraChartScrollObserver.observe(document.body, {
+                        childList: true,
+                        subtree: true,
+                        attributes: true,
+                        attributeFilter: ["width", "height", "viewBox"],
+                    });
+                }
+                [80, 250, 800, 1600, 3000].forEach((ms) => setTimeout(apply, ms));
+            })();
+            </script>
+            """,
+            unsafe_allow_javascript=True,
+        )
 
 
 def _render_matrix(products: pd.DataFrame) -> None:
