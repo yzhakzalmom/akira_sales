@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import html
 import json
+from pathlib import Path
 
 import altair as alt
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from services.fechamento_data import load_fechamento_model
 from services.fechamento_metrics import (
@@ -36,6 +38,12 @@ KPI_CHART_HEIGHT = 240
 TABLE_TOTAL_HEIGHT = 35
 CHART_DAY_WIDTH = 40
 CHART_SCROLL_MIN_WIDTH = 1400
+PROD_TABLE_COLUMN_PARTS = (2, 3, 4)
+PROD_TABLE_WIDTH_KEY = "fechamento_prod_table_width"
+_PROD_WIDTH_COMPONENT = components.declare_component(
+    "akira_prod_table_width",
+    path=str(Path(__file__).with_name("prod_table_width")),
+)
 
 
 def _logo_src(file_name: str) -> str:
@@ -72,39 +80,75 @@ def _split_total_row(display: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series | N
     return display.iloc[:-1].reset_index(drop=True), display.iloc[-1]
 
 
-def _cost_table_column_config(columns: list[str]) -> dict:
+def _split_width(total: int, parts: tuple[int, ...]) -> list[int]:
+    weight = sum(parts)
+    widths = [max(1, int(total * part / weight)) for part in parts]
+    widths[-1] = max(1, total - sum(widths[:-1]))
+    return widths
+
+
+def _production_table_width() -> int | None:
+    measured = _PROD_WIDTH_COMPONENT(
+        default=None,
+        key="fechamento_prod_table_width_measure",
+    )
+    if isinstance(measured, (int, float)) and measured >= 90:
+        st.session_state[PROD_TABLE_WIDTH_KEY] = int(measured)
+    stored = st.session_state.get(PROD_TABLE_WIDTH_KEY)
+    if isinstance(stored, int) and stored >= 90:
+        return stored
+    return None
+
+
+def _cost_table_column_config(
+    columns: list[str],
+    widths: list[int] | None = None,
+) -> dict:
+    if widths is None:
+        widths = [1] * len(columns)
     return {
-        column: st.column_config.TextColumn(column, width=1)
-        for column in columns
+        column: st.column_config.TextColumn(column, width=width)
+        for column, width in zip(columns, widths)
     }
 
 
-def _render_pinned_total(total: pd.Series | None, columns: list[str]) -> None:
+def _render_pinned_total(
+    total: pd.Series | None,
+    columns: list[str],
+    grid_template: str | None = None,
+) -> None:
     if total is None:
         return
     cells = "".join(
         f'<div class="akira-table-total-cell">{html.escape(str(total[column]))}</div>'
         for column in columns
     )
+    template = grid_template or f"repeat({len(columns)}, minmax(0, 1fr))"
     st.markdown(
         (
-            f'<div class="akira-table-total" style="grid-template-columns: repeat({len(columns)}, minmax(0, 1fr));">'
+            f'<div class="akira-table-total" style="grid-template-columns: {template};">'
             f"{cells}</div>"
         ),
         unsafe_allow_html=True,
     )
 
 
-def _render_cost_table(display: pd.DataFrame, columns: list[str], height: int) -> None:
+def _render_cost_table(
+    display: pd.DataFrame,
+    columns: list[str],
+    height: int,
+    widths: list[int] | None = None,
+    grid_template: str | None = None,
+) -> None:
     body, total = _split_total_row(display)
     st.dataframe(
         body,
         hide_index=True,
         width="stretch",
         height=height - TABLE_TOTAL_HEIGHT,
-        column_config=_cost_table_column_config(columns),
+        column_config=_cost_table_column_config(columns, widths),
     )
-    _render_pinned_total(total, columns)
+    _render_pinned_total(total, columns, grid_template)
 
 
 @st.cache_data(show_spinner="Carregando dados de fechamento...")
@@ -152,6 +196,10 @@ def _inject_styles() -> None:
         [data-testid="stMain"] .akira-table-total {{
             font-family: var(--akira-font-bold) !important;
             font-weight: 700 !important;
+        }}
+        iframe[title="components.fechamento_dashboard.akira_prod_table_width"] {{
+            display: none !important;
+            height: 0 !important;
         }}
         [data-testid="stMainBlockContainer"] {{
             padding-top: 4.5rem !important;
@@ -941,10 +989,17 @@ def _render_matrix(products: pd.DataFrame) -> None:
     display = display[
         [FECHAMENTO_MATRIX_PRODUCT, FECHAMENTO_MATRIX_QTY, FECHAMENTO_MATRIX_COST]
     ]
+    table_width = _production_table_width()
     _render_cost_table(
         display,
         [FECHAMENTO_MATRIX_PRODUCT, FECHAMENTO_MATRIX_QTY, FECHAMENTO_MATRIX_COST],
         KPI_TABLE_HEIGHT,
+        widths=(
+            _split_width(table_width, PROD_TABLE_COLUMN_PARTS)
+            if table_width
+            else None
+        ),
+        grid_template="minmax(0, 2fr) minmax(0, 3fr) minmax(0, 4fr)",
     )
 
 
