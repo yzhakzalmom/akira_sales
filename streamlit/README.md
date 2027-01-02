@@ -1,11 +1,11 @@
 # Akira Sales
 
-A Streamlit-based web application for uploading and managing sales data, product costs, and other costs to Azure Data Lake Storage (ADLS). The application provides an intuitive interface for data uploads and month-end closing job executions. All data is stored in Parquet format for optimal performance and cost efficiency.
+A Streamlit-based web application for uploading and managing sales data, product costs, and other costs to Azure Data Lake Storage (ADLS). The application provides an intuitive interface for data uploads, month-end closing job executions, and a sales overview dashboard built from gold-layer data. All data is stored in Parquet format for optimal performance and cost efficiency.
 
 ## Features
 
 - **Sales Data Upload**: Upload sales spreadsheets to ADLS bronze layer
-- **Dashboard**: Interactive sales KPIs, trends, and breakdowns (uses mock data to protect client privacy)
+- **Dashboard**: Sales overview with KPIs, cost tables, and a daily sales chart from gold-layer closing data
 - **Cost Management**: Upload product costs and other costs separately
 - **Job Execution**: Execute month-end closing processes via Databricks jobs
 - **Data Validation**: Preview and validate uploaded data before processing
@@ -14,19 +14,45 @@ A Streamlit-based web application for uploading and managing sales data, product
 
 ## Dashboard
 
-A built-in dashboard provides a quick, visual overview of sales performance and operational costs.
+The **Akira ~ Dashboard** page (`/dashboard`) recreates the Power BI sales overview inside Streamlit. It reads curated closing data from ADLS and recalculates the same financial measures used in the report.
 
-- What you can see
-   - Gross Revenue
-   - Refunds
-   - Estimated Tax
-   - Plataform Payout
-   - Profit
-   - Net Revenue
-   - Margin
-   - Production Costs
-   - Daily Sales
-- Data source: This project used Azure Data Lake Storage Gen2 (ADLS Gen 2). However, to protect the client's privacy, the dashboard uses mock/synthetic data. The mock dataset mirrors the real schema so you can safely demo the UI and validate interactions without exposing sensitive information.
+### Data source
+
+The dashboard loads Parquet files from Azure Data Lake Storage Gen2:
+
+- **Gold layer**: `sales`, `products_per_sale`, and `other_costs`
+- **Config layer**: monthly tax rates (`taxes`)
+
+Month-end closing must have already written gold partitions. If no sales files are found, the page asks the user to run the closing process first. Loaded tables are cached by Streamlit.
+
+### Filters
+
+- **Ano**, **Trimestre**, and **Mês** multi-select slicers. On first load, the latest sale date sets the default year, quarter, and month.
+- Clicking a bar on the daily chart filters KPIs and cost tables to that day. **Limpar dia selecionado** restores the period view.
+- When a day is selected, other costs are prorated by the share of selected days over all sale days in the dataset.
+
+### Indicators
+
+| Indicator | What it shows |
+| --- | --- |
+| Faturamento Bruto | Sum of product revenue and the count of sales |
+| Cancelamentos e Devoluções | Count, amount, and percentage of cancellations and refunds |
+| Faturamento Bruto NF | Gross revenue minus cancellations and refunds |
+| Imposto Estimado | Faturamento Bruto NF multiplied by the monthly tax rate |
+| Repasse MeLi | Platform payout (`total_vendas`) |
+| Faturamento Líquido | Repasse MeLi minus estimated tax |
+| Lucro | **Bruto**: net revenue minus production costs and other costs marked to include in profit. **Líquido**: net revenue minus production costs and all other costs |
+| Margem de Lucro | Gross and net profit divided by Faturamento Bruto NF |
+
+Hovering a KPI card shows the measure definition.
+
+### Tables and chart
+
+- **Custos de Produção**: quantity and production cost by product category, with a pinned total row
+- **Outros Custos**: other operational costs grouped by description, with a pinned total row
+- **Valor Vendido por Dia**: daily gross revenue bars
+  - **Geral**: the chart fits the page width
+  - **Detalhada**: one bar per day, with horizontal scroll when the period is long
 
 ## Data Processing Pipeline
 
@@ -83,14 +109,15 @@ streamlit/
 │   │   ├── icons/
 │   │   └── texts/
 │   ├── components/             # Reusable UI components
-│   └── views/                  # uploads, opcoes, execucao
+│   │   ├── fechamento_dashboard.py
+│   │   └── prod_table_width/   # Measures the production-cost table width
+│   └── views/                  # uploads, opcoes, execucao, analise_fechamento
 ├── scripts/
 │   ├── render_secrets.py       # Builds .streamlit/secrets.toml
 │   └── run.sh                  # Starts the app
 ├── src/
-│   ├── services/               # ADLS client, jobs, read, save, treat
+│   ├── services/               # ADLS client, jobs, read, save, treat, dashboard data and measures
 │   └── utils/                  # Constants and helpers
-├── test/
 ├── .dockerignore
 ├── .env.example
 ├── Dockerfile
@@ -207,6 +234,13 @@ This application is deployed to **Azure App Services** for production hosting. T
 2. Configure the files for month-end closing
 3. Execute the closing process
 
+### Dashboard
+
+1. Sign in with Microsoft and open **"Akira ~ Dashboard"** after month-end closing has written gold-layer files
+2. Filter by year, quarter, and month
+3. Review KPIs, production costs, other costs, and daily sales
+4. Click a day on the chart to inspect that date, then clear the selection to return to the period view
+
 ## Development
 
 ### Project Dependencies
@@ -215,6 +249,7 @@ The project uses modern Python packaging with `pyproject.toml`. Main dependencie
 
 - **Streamlit**: Web framework for the UI
 - **Pandas**: Data manipulation and analysis
+- **Altair**: Daily sales chart on the dashboard (installed with Streamlit)
 - **Azure Storage File Datalake**: Azure ADLS integration
 - **Azure Identity**: Authentication for Azure services
 
@@ -232,8 +267,9 @@ To add a new dependency:
 
 ### Code Structure
 
-- **Components** (`app/components/`): Reusable Streamlit components
-- **Services** (`src/services/`): Business logic, ADLS client, data operations
+- **Views** (`app/views/`): Page renderers, including `analise_fechamento.py` for the dashboard
+- **Components** (`app/components/`): Reusable Streamlit components, including `fechamento_dashboard.py`
+- **Services** (`src/services/`): Business logic, ADLS client, data operations, plus `fechamento_data.py` (gold/config loading) and `fechamento_metrics.py` (filters and measures)
 - **Utils** (`src/utils/`): Constants and helper functions
 
 ## Environment Variables
