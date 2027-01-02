@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        background: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      (() => {
+        const send = (type, data) => {
+          window.parent.postMessage(
+            Object.assign({ isStreamlitMessage: true, type: type }, data),
+            "*"
+          );
+        };
+
+        const measure = () => {
+          try {
+            const frame = window.parent.document.querySelector(
+              '[data-testid="stDataFrame"]'
+            );
+            const canvas = frame && frame.querySelector("canvas");
+            if (!canvas) return 0;
+            return Math.round(canvas.getBoundingClientRect().width);
+          } catch (err) {
+            return 0;
+          }
+        };
+
+        let ready = false;
+        let lastSent = null;
+        const report = () => {
+          if (!ready) return;
+          const width = measure();
+          if (!width || (lastSent !== null && Math.abs(width - lastSent) <= 1)) {
+            return;
+          }
+          lastSent = width;
+          send("streamlit:setComponentValue", { value: width, dataType: "json" });
+          send("streamlit:setFrameHeight", { height: 0 });
+        };
+
+        const start = () => {
+          ready = true;
+          report();
+          try {
+            const frame = window.parent.document.querySelector(
+              '[data-testid="stDataFrame"]'
+            );
+            if (frame && window.ResizeObserver) {
+              new ResizeObserver(report).observe(frame);
+              const canvas = frame.querySelector("canvas");
+              if (canvas) new ResizeObserver(report).observe(canvas);
+            }
+            window.parent.addEventListener("resize", report);
+          } catch (err) {
+            /* Parent document is unavailable in this frame. */
+          }
+        };
+
+        window.addEventListener("message", (event) => {
+          if (event.data && event.data.type === "streamlit:render") start();
+        });
+        send("streamlit:componentReady", { apiVersion: 1 });
+        send("streamlit:setFrameHeight", { height: 0 });
+        setInterval(report, 250);
+      })();
+    </script>
+  </body>
+</html>
